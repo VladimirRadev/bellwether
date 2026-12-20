@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bellwether: a post-quantum smart account on Stellar</title>
+<style>
+  :root { color-scheme: dark; --fg:#e8e6e3; --dim:#9a968f; --ok:#7bd88f; --no:#f0a35e; --bg:#111214; --card:#1a1c1f; }
+  body { margin:0; font:16px/1.55 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap:12px; margin-bottom: 26px; }
+  .card { background:var(--card); border-radius:10px; padding:14px 16px; }
+  .card b { display:block; margin-bottom:4px; }
+  button { font: inherit; font-weight:600; padding: 12px 20px; border-radius: 8px; border: 0; background:#3d7eff; color:#fff; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  #log { margin-top:18px; background:#0b0c0d; border-radius:10px; padding:14px; min-height:120px; max-height:520px; overflow:auto;
+         font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+  #log .ok { color: var(--ok); } #log .no { color: var(--no); }
+  a { color:#8fb5ff; }
+  footer { margin-top: 30px; color: var(--dim); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bellwether</h1>
+  <p class="sub">A Stellar smart account whose owner key is ML-DSA-65 (NIST FIPS 204), checked on-chain by the Protocol 30 host function. A quantum computer that breaks Ed25519 cannot move these funds.</p>
+  <div class="grid">
+    <div class="card"><b>Owner key: ML-DSA-65</b>Authorizes everything: payments, limits, key rotation. Public key 1952 bytes, signature 3309 bytes.</div>
+    <div class="card"><b>Hot key: Ed25519 (optional)</b>Only token transfers, only up to a daily limit per token that the owner sets. Never administration.</div>
+    <div class="card"><b>Works everywhere</b>A real <code>__check_auth</code> account: any contract that calls <code>require_auth</code> accepts it.</div>
+  </div>
+  <button id="run">Run the full demo on testnet</button>
+  <span class="sub">&nbsp;about 1 minute, friendbot funds, keys stay in this tab</span>
+  <div id="log" aria-live="polite">Press the button: this page creates keys in your browser, deploys a fresh account, and runs every rule against the live testnet. Each step links to its transaction.</div>
+  <footer>Source and tests: <a href="https://github.com/VladimirRadev/bellwether">github.com/VladimirRadev/bellwether</a> · testnet only · MIT</footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
