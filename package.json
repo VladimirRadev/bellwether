@@ -1,0 +1,24 @@
+{
+  "name": "bellwether",
+  "version": "0.1.0",
+  "description": "Post-quantum (ML-DSA-65) smart account for Stellar",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build:contract": "stellar contract build",
+    "demo": "node js/cli.js demo",
+    "test": "node --test js/test/*.test.js",
+    "build:web": "esbuild web/app.js --bundle --format=esm --minify --outfile=web/dist/app.js && cp web/index.html web/dist/ && cp target/wasm32v1-none/release/bellwether_account.wasm web/dist/"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.0",
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

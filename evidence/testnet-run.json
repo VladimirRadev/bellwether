@@ -1,0 +1,139 @@
+{
+  "network": "testnet",
+  "startedAt": "2026-12-20T12:04:49.920Z",
+  "steps": [
+    {
+      "step": "upload wasm",
+      "hash": "4dd7ef446a9e9efadd879a5951cf9d49e61b14808f3062de2d6c071a4c1ecca9",
+      "ledger": 6348928,
+      "result": {
+        "0": 201,
+        "1": 167,
+        "2": 56,
+        "3": 48,
+        "4": 217,
+        "5": 223,
+        "6": 243,
+        "7": 153,
+        "8": 233,
+        "9": 1,
+        "10": 250,
+        "11": 13,
+        "12": 66,
+        "13": 82,
+        "14": 11,
+        "15": 140,
+        "16": 205,
+        "17": 151,
+        "18": 78,
+        "19": 12,
+        "20": 126,
+        "21": 24,
+        "22": 44,
+        "23": 237,
+        "24": 113,
+        "25": 63,
+        "26": 221,
+        "27": 222,
+        "28": 7,
+        "29": 76,
+        "30": 214,
+        "31": 243
+      },
+      "cpuInstructions": 9897546,
+      "txBytes": 10284,
+      "feeCharged": 26179,
+      "link": "https://stellar.expert/explorer/testnet/tx/4dd7ef446a9e9efadd879a5951cf9d49e61b14808f3062de2d6c071a4c1ecca9"
+    },
+    {
+      "step": "create account (constructor stores both keys)",
+      "hash": "0fcc202db45c9b291d318cd7c437f86338ca4a394be2d002d6e228aba9783f66",
+      "ledger": 6348929,
+      "result": "CDHIDXSXRAOWMH2TG6ZRWJFYGPARDIRQDSGDUISPPRRNKHEUPSWMZSQL",
+      "cpuInstructions": 1104406,
+      "txBytes": 4536,
+      "feeCharged": 1592586,
+      "link": "https://stellar.expert/explorer/testnet/tx/0fcc202db45c9b291d318cd7c437f86338ca4a394be2d002d6e228aba9783f66"
+    },
+    {
+      "step": "fund 100 XLM",
+      "hash": "aff0b3fe0b590c235a92b4b163827b8733ee40e2aa4fe206448c9b3b548ef06d",
+      "ledger": 6348930,
+      "result": null,
+      "cpuInstructions": 245621,
+      "txBytes": 732,
+      "feeCharged": 707671,
+      "link": "https://stellar.expert/explorer/testnet/tx/aff0b3fe0b590c235a92b4b163827b8733ee40e2aa4fe206448c9b3b548ef06d"
+    },
+    {
+      "step": "set_daily_limit 5 XLM (ML-DSA)",
+      "hash": "8aa07a327f525b0133676418d3aa316d0981f9ce16760cc512c6bfff09d8a44a",
+      "ledger": 6348931,
+      "result": null,
+      "cpuInstructions": 3925019,
+      "txBytes": 4104,
+      "feeCharged": 121535,
+      "link": "https://stellar.expert/explorer/testnet/tx/8aa07a327f525b0133676418d3aa316d0981f9ce16760cc512c6bfff09d8a44a"
+    },
+    {
+      "step": "transfer 10 XLM (ML-DSA)",
+      "hash": "77ff4e4195f4c351a7a9da4fef329b39d1d14ce0068fc48063e25c527d7520f5",
+      "ledger": 6348932,
+      "result": null,
+      "cpuInstructions": 3614732,
+      "txBytes": 4264,
+      "feeCharged": 17723,
+      "link": "https://stellar.expert/explorer/testnet/tx/77ff4e4195f4c351a7a9da4fef329b39d1d14ce0068fc48063e25c527d7520f5"
+    },
+    {
+      "step": "transfer 3 XLM (hot key)",
+      "hash": "28338971009da31c7e77c6acafb2c8c38a66f6c675590a5fe565d70e596134b3",
+      "ledger": 6348933,
+      "result": null,
+      "cpuInstructions": 1853925,
+      "txBytes": 1240,
+      "feeCharged": 156632,
+      "link": "https://stellar.expert/explorer/testnet/tx/28338971009da31c7e77c6acafb2c8c38a66f6c675590a5fe565d70e596134b3"
+    },
+    {
+      "step": "transfer 3 XLM more (hot key, 6 > 5)",
+      "refused": "DailyLimitExceeded"
+    },
+    {
+      "step": "set_daily_limit via hot key",
+      "refused": "HotKeyNotAllowed"
+    },
+    {
+      "step": "set_hot_key via hot key",
+      "refused": "HotKeyNotAllowed"
+    },
+    {
+      "step": "rotate_pq_key (old ML-DSA key)",
+      "hash": "c987c451062c124b22540aa39d014ac80fae9a0a3078c4aa91d4bd7a5d652d8c",
+      "ledger": 6348934,
+      "result": null,
+      "cpuInstructions": 4144618,
+      "txBytes": 7792,
+      "feeCharged": 24031,
+      "link": "https://stellar.expert/explorer/testnet/tx/c987c451062c124b22540aa39d014ac80fae9a0a3078c4aa91d4bd7a5d652d8c"
+    },
+    {
+      "step": "transfer with the retired key",
+      "refused": "BadSignature"
+    },
+    {
+      "step": "transfer 1 XLM (new ML-DSA key)",
+      "hash": "6c750082203ab7b4fa83a987999b2159eda14b94cc7d77e6de2b391a825e058c",
+      "ledger": 6348935,
+      "result": null,
+      "cpuInstructions": 3614732,
+      "txBytes": 4264,
+      "feeCharged": 17723,
+      "link": "https://stellar.expert/explorer/testnet/tx/6c750082203ab7b4fa83a987999b2159eda14b94cc7d77e6de2b391a825e058c"
+    }
+  ],
+  "account": "CDHIDXSXRAOWMH2TG6ZRWJFYGPARDIRQDSGDUISPPRRNKHEUPSWMZSQL",
+  "accountLink": "https://stellar.expert/explorer/testnet/contract/CDHIDXSXRAOWMH2TG6ZRWJFYGPARDIRQDSGDUISPPRRNKHEUPSWMZSQL",
+  "spentToday": "30000000",
+  "finishedAt": "2026-12-20T12:05:32.088Z"
+}
