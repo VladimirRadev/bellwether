@@ -8,15 +8,17 @@
 //! * `Hot`: an Ed25519 signature by an optional convenience key. It may only authorize `transfer`
 //!   calls from this account on tokens the owner gave a daily limit, up to that limit per UTC day.
 //!
-//! So a quantum attacker who breaks Ed25519 can take at most one day's limit per token before the
-//! owner removes the hot key, and nothing at all when no hot key is set.
+//! So a quantum attacker who breaks Ed25519 can take at most the daily limit per token per UTC day
+//! (twice that around 00:00 UTC) until the owner removes the hot key, and nothing when none is set.
 #![no_std]
 
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contracterror, contractevent, contractimpl, contracttype,
     crypto::Hash,
-    symbol_short, Address, Bytes, BytesN, Env, TryFromVal, Vec,
+    symbol_short,
+    xdr::ToXdr,
+    Address, Bytes, BytesN, Env, TryFromVal, Vec,
 };
 
 /// FIPS 204 context string the owner key signs with: separates Bellwether signatures from any
@@ -97,9 +99,18 @@ impl BellwetherAccount {
         }
     }
 
-    /// Replace the ML-DSA-65 owner key. Needs the current owner key (the hot key is refused).
-    pub fn rotate_pq_key(env: Env, new_key: BytesN<1952>) {
-        env.current_contract_address().require_auth();
+    /// Replace the ML-DSA-65 owner key. Needs the current owner key (the hot key is refused) and
+    /// `proof`: the new key's signature over this account's address (XDR), so a wrong key cannot
+    /// be installed and lock the account.
+    pub fn rotate_pq_key(env: Env, new_key: BytesN<1952>, proof: BytesN<3309>) {
+        let me = env.current_contract_address();
+        me.require_auth();
+        env.crypto().ml_dsa_65_verify(
+            &new_key,
+            &me.to_xdr(&env),
+            &proof,
+            &Bytes::from_slice(&env, ML_DSA_CONTEXT),
+        );
         env.storage().instance().set(&DataKey::PqKey, &new_key);
         PqKeyRotated {}.publish(&env);
     }
@@ -225,11 +236,15 @@ fn hot_spend(env: &Env, ctx: &Context) -> Result<(), Error> {
     if from != me || amount <= 0 {
         return Err(Error::HotKeyNotAllowed);
     }
+    let limit_key = DataKey::Limit(c.contract.clone());
     let limit: i128 = env
         .storage()
         .persistent()
-        .get(&DataKey::Limit(c.contract.clone()))
+        .get(&limit_key)
         .ok_or(Error::HotKeyNotAllowed)?;
+    env.storage()
+        .persistent()
+        .extend_ttl(&limit_key, TTL_THRESHOLD, TTL_EXTEND_TO);
     let today = env.ledger().timestamp() / DAY_SECONDS;
     let key = DataKey::Spent(c.contract.clone());
     let before = match env.storage().persistent().get::<_, Spent>(&key) {

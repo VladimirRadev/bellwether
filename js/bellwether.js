@@ -42,6 +42,10 @@ export const pqSigner = (secretKey) => async (_preimage, payload) => ({
   signatureScVal: signatureScVal('Pq', ml_dsa65.sign(payload, secretKey, { context: CONTEXT })),
 });
 
+/** `rotate_pq_key` proof: the new key signs the account address (ScVal XDR), as lib.rs checks. */
+export const rotationProof = (accountId, newSecretKey) =>
+  ml_dsa65.sign(new Address(accountId).toScVal().toXdr(), newSecretKey, { context: CONTEXT });
+
 /** Signing callback for `authorizeEntry`: Ed25519 hot key (limited to daily token transfers). */
 export const hotSigner = (keypair) => async (_preimage, payload) => ({
   signatureScVal: signatureScVal('Hot', keypair.sign(payload)),
@@ -57,6 +61,8 @@ export const xlmContract = (passphrase) => Asset.native().contractId(passphrase)
 export const ERRORS = { 1: 'NoHotKey', 2: 'HotKeyNotAllowed', 3: 'DailyLimitExceeded', 4: 'InvalidLimit' };
 
 // First contract error code in the diagnostic events (the host reports only Error(Auth, ...)).
+// shortcut: takes the first error of any contract, so a token's own #2/#3 would read as ours;
+// match the emitting contract ID if a caller ever needs to tell them apart.
 function firstError(node, seen = new Set()) {
   if (!node || typeof node !== 'object' || seen.has(node)) return undefined;
   seen.add(node);
@@ -80,6 +86,17 @@ export class Refused extends Error {
 }
 
 const isAddressCreds = (entry) => entry.credentials.type !== 'sorobanCredentialsSourceAccount';
+
+// The RPC server proposes the auth entries, so it is not trusted: sign an entry only when it
+// authorizes exactly the operation's own contract call and nothing nested under it.
+function assertEntryMatches(entry, func) {
+  const want = func.type === 'hostFunctionTypeInvokeContract'
+    && xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(func.invokeContract).toXdr('base64');
+  const inv = entry.rootInvocation;
+  if (!want || inv.subInvocations.length > 0 || inv.function.toXdr('base64') !== want) {
+    throw new Error('auth entry from the RPC server does not match the operation; refusing to sign');
+  }
+}
 
 export class Client {
   /** @param {{rpcUrl:string, passphrase:string, source:Keypair}} opts source pays fees */
@@ -114,6 +131,7 @@ export class Client {
     let auth = sim.result?.auth ?? [];
     if (auth.some(isAddressCreds)) {
       if (!signer) throw new Error('this call needs a smart-account signature');
+      auth.filter(isAddressCreds).forEach((e) => assertEntryMatches(e, func));
       const validUntil = sim.latestLedger + 100;
       auth = await Promise.all(
         auth.map((e) => (isAddressCreds(e) ? authorizeEntry(e, signer, validUntil, this.passphrase) : e)),

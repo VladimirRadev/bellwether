@@ -1,7 +1,7 @@
 // The Bellwether story on Stellar testnet with friendbot funds only; shared by the CLI and the
 // browser page. `log` receives one line per event; returns the evidence object.
 import {
-  Client, Keypair, Refused, TESTNET, addr, bytes, friendbot, hotSigner, i128, pqKeygen, pqSigner, xlmContract,
+  Client, Keypair, Refused, TESTNET, addr, bytes, friendbot, hotSigner, i128, pqKeygen, pqSigner, rotationProof, xlmContract,
 } from './bellwether.js';
 
 const XLM = 10_000_000n; // stroops per XLM
@@ -13,12 +13,13 @@ export async function runDemo(wasm, log = console.log) {
     evidence.steps.push({ step, ...r, ...extra, link: r.hash && tx(r.hash) });
     log(`  ok  ${step}${r.hash ? `\n      ${tx(r.hash)}` : ''}${r.cpuInstructions ? `\n      cpu ${r.cpuInstructions.toLocaleString()} instr, fee ${r.feeCharged} stroops, ${r.txBytes} B` : ''}`);
   };
-  const refused = async (step, p) => {
+  // Only the expected refusal counts as evidence; any other failure stops the demo.
+  const refused = async (step, expected, p) => {
     try {
       await p;
       throw new Error(`${step}: expected a refusal`);
     } catch (e) {
-      if (!(e instanceof Refused)) throw e;
+      if (!(e instanceof Refused) || e.code !== expected) throw e;
       evidence.steps.push({ step, refused: e.code, detail: e.detail });
       log(`  no  ${step}  -> ${e.code} (as designed)`);
     }
@@ -58,15 +59,15 @@ export async function runDemo(wasm, log = console.log) {
   log('7. hot key pays 3 XLM: inside the 5 XLM/day limit');
   record('transfer 3 XLM (hot key)', await c.call(xlm, 'transfer', pay(3n * XLM), hk));
   log('8. hot key tries 3 XLM more, then administration: both refused by __check_auth');
-  await refused('transfer 3 XLM more (hot key, 6 > 5)', c.call(xlm, 'transfer', pay(3n * XLM), hk));
-  await refused('set_daily_limit via hot key', c.call(account, 'set_daily_limit', [addr(xlm), i128(1000n * XLM)], hk));
-  await refused('set_hot_key via hot key', c.call(account, 'set_hot_key', [bytes(Keypair.random().rawPublicKey())], hk));
+  await refused('transfer 3 XLM more (hot key, 6 > 5)', 'DailyLimitExceeded', c.call(xlm, 'transfer', pay(3n * XLM), hk));
+  await refused('set_daily_limit via hot key', 'HotKeyNotAllowed', c.call(account, 'set_daily_limit', [addr(xlm), i128(1000n * XLM)], hk));
+  await refused('set_hot_key via hot key', 'HotKeyNotAllowed', c.call(account, 'set_hot_key', [bytes(Keypair.random().rawPublicKey())], hk));
   evidence.spentToday = String(await c.view(account, 'spent_today', addr(xlm)));
 
   log('9. owner rotates to a fresh ML-DSA-65 key; the old key stops working');
   const next = pqKeygen();
-  record('rotate_pq_key (old ML-DSA key)', await c.call(account, 'rotate_pq_key', [bytes(next.publicKey)], pq));
-  await refused('transfer with the retired key', c.call(xlm, 'transfer', pay(1n * XLM), pq));
+  record('rotate_pq_key (old ML-DSA key)', await c.call(account, 'rotate_pq_key', [bytes(next.publicKey), bytes(rotationProof(account, next.secretKey))], pq));
+  await refused('transfer with the retired key', 'BadSignature', c.call(xlm, 'transfer', pay(1n * XLM), pq));
   record('transfer 1 XLM (new ML-DSA key)', await c.call(xlm, 'transfer', pay(1n * XLM), pqSigner(next.secretKey)));
 
   evidence.finishedAt = new Date().toISOString();

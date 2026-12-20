@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
-import { Address, Keypair, Networks, StrKey, authorizeEntry, hash, xdr } from '@stellar/stellar-sdk';
-import { CONTEXT, Refused, hotSigner, pqKeygen, pqSigner, i128, addr } from '../bellwether.js';
+import { Account, Address, Keypair, Networks, Operation, StrKey, authorizeEntry, hash, xdr } from '@stellar/stellar-sdk';
+import { CONTEXT, Client, Refused, hotSigner, pqKeygen, pqSigner, i128, addr } from '../bellwether.js';
 
 const account = StrKey.encodeContract(new Uint8Array(32).fill(9));
 const token = StrKey.encodeContract(new Uint8Array(32).fill(3));
@@ -72,4 +72,44 @@ test('Refused names contract errors and signature failures', () => {
   assert.equal(new Refused('HostError: Error(Crypto, InvalidInput)').code, 'BadSignature');
   const events = [{ event: { data: { vec: [{ type: 'scvError', error: { type: 'sceContract', contractCode: 3 } }] } } }];
   assert.equal(new Refused('HostError: Error(Auth, InvalidAction)', events).code, 'DailyLimitExceeded');
+});
+
+// A malicious RPC server answers the first simulation with an entry for a different call
+// (here: transfer to someone else). The client must refuse before anything is signed.
+test('send refuses to sign auth entries that do not match the operation', async () => {
+  const payer = Keypair.random();
+  const c = new Client({ source: payer });
+  let signed = 0;
+  const spy = async () => {
+    signed++;
+    return { signatureScVal: xdr.ScVal.scvVoid() };
+  };
+  c.server = {
+    getAccount: async () => new Account(payer.publicKey(), '1'),
+    simulateTransaction: async () => ({ latestLedger: 10, result: { auth: [unsignedEntry()] }, events: [] }),
+  };
+  const op = Operation.invokeContractFunction({
+    contract: token,
+    function: 'transfer',
+    args: [addr(account), addr(Keypair.random().publicKey()), i128(5)],
+  });
+  await assert.rejects(c.send(op, { signer: spy }), /does not match/);
+  assert.equal(signed, 0);
+});
+
+test('send refuses auth entries that carry sub-invocations', async () => {
+  const payer = Keypair.random();
+  const c = new Client({ source: payer });
+  const e = unsignedEntry();
+  const inv = e.rootInvocation;
+  e.rootInvocation = new xdr.SorobanAuthorizedInvocation({ function: inv.function, subInvocations: [inv] });
+  c.server = {
+    getAccount: async () => new Account(payer.publicKey(), '1'),
+    simulateTransaction: async () => ({ latestLedger: 10, result: { auth: [e] }, events: [] }),
+  };
+  const ic = inv.function.contractFn;
+  const op = Operation.invokeContractFunction({
+    contract: token, function: 'transfer', args: ic.args,
+  });
+  await assert.rejects(c.send(op, { signer: async () => assert.fail('signed') }), /does not match/);
 });

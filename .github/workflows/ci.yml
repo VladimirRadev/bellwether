@@ -20,7 +20,9 @@ jobs:
       - run: cargo test
       - name: Install stellar-cli 30.1.0
         run: |
-          curl -sSfL https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$RUNNER_TEMP" stellar
+          curl -sSfL -o "$RUNNER_TEMP/cli.tgz" https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz
+          echo "3b63e324c205273d06bced9a629b8b797b39bd160c75badfc261cebf0fcba67b  $RUNNER_TEMP/cli.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cli.tgz" -C "$RUNNER_TEMP" stellar
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/stellar" --version
       - run: stellar contract build

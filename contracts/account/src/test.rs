@@ -9,7 +9,9 @@ use soroban_sdk::{
     symbol_short,
     testutils::{Address as _, Ledger},
     token::StellarAssetClient,
-    vec, Address, BytesN, Env, IntoVal, Symbol, Val, Vec,
+    vec,
+    xdr::ToXdr,
+    Address, BytesN, Env, IntoVal, Symbol, Val, Vec,
 };
 
 struct Keys {
@@ -39,6 +41,17 @@ fn pq_sign(env: &Env, k: &Keys, payload: &BytesN<32>) -> Signature {
             .unwrap()
             .encode();
     Signature::Pq(BytesN::from_array(env, &sig.into()))
+}
+
+/// The new owner key signs the account's address (XDR) to prove it is held before rotation.
+fn rotation_proof(env: &Env, account: &Address, k: &Keys) -> BytesN<3309> {
+    let msg: std::vec::Vec<u8> = account.clone().to_xdr(env).iter().collect();
+    let sig =
+        k.pq.expanded_key()
+            .sign_deterministic(&msg, ML_DSA_CONTEXT)
+            .unwrap()
+            .encode();
+    BytesN::from_array(env, &sig.into())
 }
 
 fn hot_sign(env: &Env, k: &Keys, payload: &BytesN<32>) -> Signature {
@@ -317,7 +330,10 @@ fn rotation_replaces_the_pq_key() {
     let new = keys(11);
     s.env.mock_all_auths();
     let c = BellwetherAccountClient::new(&s.env, &s.account);
-    c.rotate_pq_key(&pq_pub(&s.env, &new));
+    c.rotate_pq_key(
+        &pq_pub(&s.env, &new),
+        &rotation_proof(&s.env, &s.account, &new),
+    );
     s.env.set_auths(&[]);
     let p = payload(&s.env, 3);
     let ctxs = vec![&s.env, call_ctx(&s.env, &s.token, "transfer")];
@@ -331,7 +347,13 @@ fn admin_functions_require_the_account_itself() {
     let c = BellwetherAccountClient::new(&s.env, &s.account);
     assert!(c.try_set_hot_key(&None).is_err());
     assert!(c.try_set_daily_limit(&s.token, &1).is_err());
-    assert!(c.try_rotate_pq_key(&pq_pub(&s.env, &keys(3))).is_err());
+    let k3 = keys(3);
+    assert!(c
+        .try_rotate_pq_key(
+            &pq_pub(&s.env, &k3),
+            &rotation_proof(&s.env, &s.account, &k3)
+        )
+        .is_err());
 }
 
 #[test]
@@ -393,4 +415,84 @@ fn noble_js_vector_matches_and_verifies() {
         &BytesN::from_array(&env, &sig.into()),
         &soroban_sdk::Bytes::from_slice(&env, ML_DSA_CONTEXT),
     );
+}
+
+#[test]
+fn rotation_requires_proof_from_the_new_key() {
+    let s = setup(false);
+    let (new, other) = (keys(11), keys(12));
+    s.env.mock_all_auths();
+    let c = BellwetherAccountClient::new(&s.env, &s.account);
+    // Proof made by a different key: a typo in the new key would otherwise lock the account.
+    assert!(c
+        .try_rotate_pq_key(
+            &pq_pub(&s.env, &new),
+            &rotation_proof(&s.env, &s.account, &other)
+        )
+        .is_err());
+    // Proof made for another account cannot be reused here.
+    let elsewhere = Address::generate(&s.env);
+    assert!(c
+        .try_rotate_pq_key(
+            &pq_pub(&s.env, &new),
+            &rotation_proof(&s.env, &elsewhere, &new)
+        )
+        .is_err());
+    assert_eq!(c.pq_key(), pq_pub(&s.env, &s.keys));
+}
+
+#[test]
+fn hot_key_rejects_malformed_or_foreign_contexts() {
+    let s = setup(true);
+    with_limit(&s, 100);
+    let p = payload(&s.env, 1);
+    let to = Address::generate(&s.env);
+    let bad = [
+        // transfer called on the account contract itself
+        Context::Contract(ContractContext {
+            contract: s.account.clone(),
+            fn_name: symbol_short!("transfer"),
+            args: (s.account.clone(), to.clone(), 5_i128).into_val(&s.env),
+        }),
+        // wrong argument count
+        Context::Contract(ContractContext {
+            contract: s.token.clone(),
+            fn_name: symbol_short!("transfer"),
+            args: (s.account.clone(), to.clone()).into_val(&s.env),
+        }),
+        // amount that is not an i128
+        Context::Contract(ContractContext {
+            contract: s.token.clone(),
+            fn_name: symbol_short!("transfer"),
+            args: (s.account.clone(), to.clone(), 5_u32).into_val(&s.env),
+        }),
+        // deploying a contract
+        Context::CreateContractHostFn(soroban_sdk::auth::CreateContractHostFnContext {
+            executable: soroban_sdk::auth::ContractExecutable::Wasm(BytesN::from_array(
+                &s.env, &[0; 32],
+            )),
+            salt: BytesN::from_array(&s.env, &[1; 32]),
+        }),
+    ];
+    for ctx in bad {
+        assert_eq!(
+            check(&s, &p, hot_sign(&s.env, &s.keys, &p), vec![&s.env, ctx]),
+            Err(Some(Error::HotKeyNotAllowed))
+        );
+    }
+}
+
+#[test]
+fn hot_spend_keeps_the_limit_entry_alive() {
+    let s = setup(true);
+    with_limit(&s, 1_000);
+    let key = crate::DataKey::Limit(s.token.clone());
+    s.env.ledger().with_mut(|l| l.sequence_number += 110_000);
+    let p = payload(&s.env, 1);
+    let ctxs = vec![&s.env, transfer_ctx(&s.env, &s.token, &s.account, 1)];
+    assert_eq!(check(&s, &p, hot_sign(&s.env, &s.keys, &p), ctxs), Ok(()));
+    let ttl = s.env.as_contract(&s.account, || {
+        soroban_sdk::testutils::storage::Persistent::get_ttl(&s.env.storage().persistent(), &key)
+    });
+    assert!(ttl >= 120_000, "limit TTL {ttl} was not extended");
 }
