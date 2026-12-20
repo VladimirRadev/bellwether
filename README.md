@@ -58,12 +58,12 @@ being valid for any other system that uses the same ML-DSA key.
 
 ## How to run
 
-You need Node 22.12 or newer, Rust with the `wasm32v1-none` target, and the Stellar CLI (or plain
-`cargo`).
+You need Node 22.12 or newer, Rust with the `wasm32v1-none` target, and Stellar CLI 30 or newer
+(soroban-sdk 30 refuses to build a contract without it).
 
 ```sh
 npm ci --ignore-scripts
-npm run build:contract   # or: cargo build --target wasm32v1-none --release
+npm run build:contract   # stellar contract build
 npm run demo             # testnet, friendbot funds, ~1 minute; writes evidence/testnet-run.json
 ```
 
