@@ -358,3 +358,39 @@ fn real_token_transfer_end_to_end_with_mocked_auth() {
         400
     );
 }
+
+/// Cross-implementation vector: js/test/vector.test.js asserts the same two hashes for
+/// @noble/post-quantum, so a browser-made signature is byte-identical to this one, which
+/// the Soroban host accepts below.
+#[test]
+fn noble_js_vector_matches_and_verifies() {
+    let env = Env::default();
+    let k = keys(7);
+    let pk = k.pq.verifying_key().encode();
+    let sig =
+        k.pq.expanded_key()
+            .sign_deterministic(&[1u8; 32], ML_DSA_CONTEXT)
+            .unwrap()
+            .encode();
+    let sha = |b: &[u8]| -> std::string::String {
+        let h: [u8; 32] = env
+            .crypto()
+            .sha256(&soroban_sdk::Bytes::from_slice(&env, b))
+            .to_array();
+        h.iter().map(|x| std::format!("{x:02x}")).collect()
+    };
+    assert_eq!(
+        sha(&pk),
+        "d3a1e51ecf491b79ca7691bd269271f8d8e8d94313a6abcc6c8ae8bc34b5f9aa"
+    );
+    assert_eq!(
+        sha(&sig),
+        "34f68b775cb8e8404c2daa649bcc8e216fd6f381612155acbe1d73a1a6a3f74c"
+    );
+    env.crypto().ml_dsa_65_verify(
+        &BytesN::from_array(&env, &pk.into()),
+        &soroban_sdk::Bytes::from_slice(&env, &[1u8; 32]),
+        &BytesN::from_array(&env, &sig.into()),
+        &soroban_sdk::Bytes::from_slice(&env, ML_DSA_CONTEXT),
+    );
+}

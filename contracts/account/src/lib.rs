@@ -24,9 +24,10 @@ use soroban_sdk::{
 pub const ML_DSA_CONTEXT: &[u8] = b"bellwether/v1";
 
 const DAY_SECONDS: u64 = 86_400;
-// About 30 days of ledgers at 5 s; storage is bumped on every authorization.
-const TTL_THRESHOLD: u32 = 518_400;
-const TTL_EXTEND_TO: u32 = 535_680;
+// Rent is paid per ledger kept alive, so bump modestly: when fewer than ~1 day of ledgers
+// remain, extend to ~7 days (5 s ledgers). Any authorization or admin call bumps.
+const TTL_THRESHOLD: u32 = 17_280;
+const TTL_EXTEND_TO: u32 = 120_960;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
