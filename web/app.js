@@ -156,13 +156,13 @@ const cap = (t) => t[0].toUpperCase() + t.slice(1);
 for (const r of recorded.steps.filter((x) => x.by === 'thief')) {
   $('recorded').append(el('tr', {}, el('td', {}, cap(r.step)),
     el('td', {}, el('span', { className: r.refused ? 'no' : 'yes' }, r.refused ? `Refused: ${r.refused}` : 'Allowed')),
-    el('td', {}, link(r.link, 'Transaction'))));
+    el('td', {}, Object.assign(link(r.link, 'See it'), { ariaLabel: `Transaction: ${r.step}` }))));
 }
 
 const MODES = {
   fresh: ['Fresh account.', ' Made for you on the Stellar test network just now. Nobody else has used it.'],
   prepared: ['Prepared account.', ` The test network could not make a new account for you, so this is one of ${prepared.length} we made on 22 December 2026. It is real, and other visitors use it too.`],
-  recorded: ['Recorded run.', ` The test network does not answer at the moment, so you cannot try it yourself. In our run on ${recordedOn} the thief got ${recorded.stolenXlm} of 100 XLM. Every step is in the table below. `],
+  recorded: ['Recorded run.', ` The test network gives no account at the moment, so you cannot try it yourself. In our run on ${recordedOn} the thief got ${recorded.stolenXlm} of 100 XLM. Every step is in the table below. `],
 };
 
 async function open() {

@@ -39,7 +39,8 @@ The validators enforce this inside the account contract. It does not depend on o
 ## Try it
 
 - **In the browser:** [the page](https://vladimirradev.github.io/stolen-key/). Your account is ready in about 20 seconds.
-- **From your terminal** (Node 22.12 or newer), with the key and the account that the page shows you:
+- **From your terminal** (Node 22.12 or newer), with the key and the account that the page shows you. The
+  first start takes about a minute, because it downloads the Stellar SDK:
   ```sh
   npx --yes github:VladimirRadev/stolen-key steal <private key> <account> 100
   ```
@@ -52,7 +53,7 @@ The validators enforce this inside the account contract. It does not depend on o
 
 The page always says which account you get. **Fresh account:** made for you; nobody else has used it. **Prepared account:**
 when the test network cannot make a new one, you get one of 20 that we made on 22 December 2026 and that other visitors use too.
-**Recorded run:** when the test network does not answer at all, you see our recorded run with links.
+**Recorded run:** when neither works, you see our recorded run with links.
 
 ## For judges
 
