@@ -53,7 +53,7 @@ The validators enforce this inside the account contract. It does not depend on o
 - **The page on your computer:** `npm ci --ignore-scripts && npm start`, then open http://127.0.0.1:8787.
 
 The page always says which account you get. **Fresh account:** made for you; nobody else has used it. **Prepared account:**
-when the test network cannot make a new one, you get one of 20 that we made on 22 December 2026 and that other visitors use too.
+when the test network cannot make a new one, you get one of 40 that we made on 22 December 2026 and that other visitors use too.
 **Recorded run:** when neither works, you see our recorded run with links.
 
 ## For judges
@@ -107,7 +107,8 @@ The thief got **5 of 100 XLM**. The owner's side of the same run:
 | Replaced the owner key as well | [aac565061d…](https://stellar.expert/explorer/testnet/tx/aac565061d2d4859adbdb2829b4e9f7d15c144006815bc8ec6c4a9cbfa5f6bb0) | 7,240,400 | 0.0094 XLM |
 
 The first four fees are mostly storage rent. The test network was over its storage target that day, so its rent was several hundred
-times higher than two days earlier, when creating an account cost 0.16 XLM and a payment with the owner key 0.0018 XLM.
+times higher than two days earlier, when creating an account cost 0.16 XLM and a payment with the owner key 0.0018 XLM. If the rent
+keeps rising, a new account can cost more than one transaction may pay. Then `npm run demo` says so, and the page uses a prepared account.
 
 Attacks that need two days or a contract of the thief are in the contract tests, with real signatures: many payments
 in one transaction, a payment hidden below another contract call, a payment that is undone and repeated, a payment signed

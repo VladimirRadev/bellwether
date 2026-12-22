@@ -26,6 +26,18 @@ p { margin: 0 0 12px; max-width: 68ch; }
 .dead .tag { background: #e4e6ea; }
 .dead #key { text-decoration: line-through; text-decoration-thickness: 3px; color: var(--dim); }
 
+#progress { list-style: none; margin: 22px 0 0; padding: 0; font-weight: 600; }
+#progress li { padding: 9px 0 9px 36px; position: relative; color: var(--dim); }
+#progress li::before { content: ""; position: absolute; left: 0; top: 13px; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--line); }
+#progress li.done { color: var(--ink); }
+#progress li.done::before { background: var(--tag); box-shadow: inset 0 0 0 3px var(--ink); }
+#progress li:nth-child(1 of :not(.done)) { color: var(--ink); }
+#progress li:nth-child(1 of :not(.done))::before { animation: working 1s infinite alternate; }
+@keyframes working { to { background: var(--tag); box-shadow: inset 0 0 0 3px var(--ink); } }
+/* Until the money is there, only the steps show: no balance and no buttons that cannot work yet. */
+body:not([data-mode]) :is(.money, #rule, .actions, .tag-foot, #more, #own, #transactions) { display: none; }
+body[data-mode] #progress { display: none; }
+
 .money { display: grid; grid-template-columns: 1fr auto; gap: 0 20px; margin-top: 20px; }
 .money p { margin: 0; color: var(--dim); }
 .money p b { font: 800 clamp(30px, 5vw, 44px)/1 var(--mono); color: var(--ink); letter-spacing: -.04em; }
@@ -35,14 +47,15 @@ p { margin: 0 0 12px; max-width: 68ch; }
 #coins.empty i { background: var(--line); }
 #coins.held { animation: held .5s; }
 @keyframes held { 0%, 100% { transform: none; } 30% { transform: translateX(16px); } 50% { transform: translateX(-3px); } 70% { transform: translateX(5px); } }
-@media (prefers-reduced-motion: reduce) { #coins.held { animation: none; } #coins i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #coins.held, #progress li::before { animation: none !important; } #coins i { transition: none; } }
 
 button { font: 700 17px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); cursor: pointer; }
+#headline:focus { outline: none; }
 :focus-visible { outline: 3px solid #1454d9; outline-offset: 3px; }
 #rule { margin: 14px 0 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .take, #replace { min-height: 54px; padding: 12px 26px; border: 3px solid var(--ink); border-radius: 0; background: #fff; }
-.take:last-child, #replace { background: var(--ink); color: #fff; }
+#takeall, #replace { background: var(--ink); color: #fff; }
 .small { min-height: 44px; padding: 8px 16px; border: 2px solid var(--ink); background: #fff; }
 .plain { min-height: 44px; padding: 6px 4px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; }
 button[aria-disabled=true] { opacity: .45; cursor: not-allowed; }

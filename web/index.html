@@ -16,15 +16,20 @@
 </header>
 <main>
   <section class="hero" aria-labelledby="headline">
-    <h1 id="headline">Here is the private key. <span>Take the money.</span></h1>
-    <p id="mode" role="status">Making your account on the Stellar test network. It takes about 20 seconds.</p>
+    <h1 id="headline" tabindex="-1">Here is the private key. Take the money.</h1>
+    <p id="mode" role="status">Making your account on the Stellar test network. This takes about 15 seconds.</p>
 
     <div class="tag" id="tag">
       <div class="tag-top"><b id="key-label">Private key</b><button type="button" class="plain" id="copy-key">Copy the key</button></div>
       <code id="key" translate="no"></code>
-      <p class="tag-foot">Opens account <a id="account" target="_blank" rel="noopener"></a></p>
+      <p class="tag-foot"><span id="opens">Opens account</span> <a id="account" target="_blank" rel="noopener"></a></p>
     </div>
 
+    <ol id="progress">
+      <li>Create the account with two keys</li>
+      <li>Put 100 XLM in</li>
+      <li>Allow this key 5 XLM a day</li>
+    </ol>
     <div class="money">
       <p><b id="left">0</b> XLM left</p>
       <p><b id="taken">0</b> XLM taken</p>
@@ -35,6 +40,7 @@
     <div class="actions">
       <button type="button" class="take" id="take5" aria-disabled="true">Take 5</button>
       <button type="button" class="take" id="takeall" aria-disabled="true">Take everything</button>
+      <button type="button" class="take" id="again" hidden>Start again with a new key</button>
     </div>
     <div id="verdict" role="status" aria-live="polite"></div>
   </section>
@@ -42,11 +48,11 @@
   <section id="ending" hidden aria-labelledby="ending-title">
     <h2 id="ending-title"></h2>
     <p>The limit is per day. Whoever keeps this key can take 5 more tomorrow, and 5 the day after. That ends when the owner replaces the key. The owner signs with a different, post-quantum key.</p>
-    <p id="owner-step" tabindex="-1"><button type="button" id="replace">Be the owner: replace the stolen key</button></p>
+    <p id="owner-step"><button type="button" id="replace">Be the owner: replace the stolen key</button></p>
     <p id="owner-recorded" hidden>You are using a prepared account that the next visitor needs too, so its key stays. <a target="_blank" rel="noopener">See the owner replace a stolen key in the recorded run</a>.</p>
   </section>
 
-  <section aria-labelledby="more-title">
+  <section id="more" aria-labelledby="more-title">
     <h2 id="more-title">Try something smarter</h2>
     <form id="amount-form">
       <label for="amount">Take another amount</label>
@@ -57,7 +63,7 @@
     <ul id="attacks"></ul>
   </section>
 
-  <section aria-labelledby="own-title">
+  <section id="own" aria-labelledby="own-title">
     <h2 id="own-title">Attack it with your own tools</h2>
     <p>The key is real, so this page is not needed. With Node 22.12 or newer, this command signs with the key above and sends the payment from your computer:</p>
     <div class="command"><code id="command" translate="no"></code><button type="button" class="plain" id="copy-command">Copy the command</button></div>

@@ -32,5 +32,11 @@ async function steal(secret, account, amount) {
 
 const [cmd, ...args] = process.argv.slice(2);
 const run = { demo, steal }[cmd];
-if (run) run(...args).catch((e) => { console.error(e.message); process.exit(1); });
-else console.log(HELP);
+if (run) {
+  run(...args).catch((e) => {
+    console.error(e.message.includes('maximum uint32')
+      ? 'The test network is over its storage target: today a new account costs more than one transaction may pay.\nTry "steal" with a key from web/prepared.json, or read the recorded run in evidence/testnet-run.json.'
+      : e.message);
+    process.exit(1);
+  });
+} else console.log(HELP);

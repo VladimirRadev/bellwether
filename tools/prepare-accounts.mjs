@@ -32,9 +32,10 @@ function entriesOf(account) {
 
 async function keepAlive(client, account) {
   const { server, source } = client;
-  for (const key of entriesOf(account)) {
+  // In two steps: rent for the whole time can be more than one transaction may pay (429 XLM).
+  for (const [key, extendTo] of entriesOf(account).flatMap((k) => [[k, Math.ceil(LEDGERS / 2)], [k, LEDGERS]])) {
     const tx = new TransactionBuilder(await server.getAccount(source.publicKey()), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
-      .addOperation(Operation.extendFootprintTtl({ extendTo: LEDGERS }))
+      .addOperation(Operation.extendFootprintTtl({ extendTo }))
       .setSorobanData(new SorobanDataBuilder().setReadOnly([key]).build()).setTimeout(60).build();
     const sim = await server.simulateTransaction(tx);
     if (sim.error) throw new Error(sim.error);

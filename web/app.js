@@ -131,10 +131,16 @@ $('replace').addEventListener('click', async () => {
     dead = true;
     document.body.classList.add('dead');
     $('key-label').textContent = 'Private key (replaced, dead)';
+    $('opens').textContent = 'Opened account';
     log('The owner replaces the everyday key, signed with the post-quantum key', r.hash);
     $('owner-step').replaceChildren('Done, in one transaction. The stolen key opens nothing now. Try it: press "Take 5" again. ', link(txLink(r.hash), 'See the transaction'));
-    $('owner-step').focus();
-    $('verdict').replaceChildren(el('p', {}, 'The owner has replaced the key. Try the old one again.'));
+    $('headline').textContent = `This key is dead. ${xlmText(left)} XLM are safe.`;
+    $('mode').textContent = 'The owner replaced it in one transaction. Try the old key again, or start over.';
+    $('rule').hidden = true;
+    $('again').hidden = false;
+    $('verdict').replaceChildren();
+    $('headline').focus({ preventScroll: true });
+    $('headline').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   } catch (e) {
     console.error(e);
     $('replace').textContent = 'No answer from the network. Try again';
@@ -142,6 +148,8 @@ $('replace').addEventListener('click', async () => {
     setBusy(false);
   }
 });
+
+$('again').addEventListener('click', () => location.reload());
 
 const copy = (button, source, label) => $(button).addEventListener('click', async () => {
   await navigator.clipboard.writeText($(source).textContent);
@@ -180,12 +188,17 @@ async function open() {
       mode: 'fresh', ms: 40_000, open: async () => {
         const wasm = await fetch('account.wasm');
         if (!wasm.ok) throw new Error(`account.wasm ${wasm.status}`);
-        return openAccount(new Uint8Array(await wasm.arrayBuffer()), (step, r) => steps.push([step, r.hash]), everyday);
+        return openAccount(new Uint8Array(await wasm.arrayBuffer()), (step, r) => {
+          steps.push([step, r.hash]);
+          const done = { create: 0, put: 1, owner: 2 }[step.split(' ')[0]];
+          $('progress').children[done]?.classList.add('done');
+        }, everyday);
       },
     },
     { mode: 'prepared', ms: 45_000, open: () => openPrepared(prepared) },
   ], (mode, e) => {
     console.error(mode, e);
+    $('progress').hidden = true;
     $('mode').textContent = 'The test network could not make a new account. Looking for a prepared one.';
   });
   clearTimeout(slow);
@@ -194,7 +207,7 @@ async function open() {
   if (mode === 'recorded') {
     $('mode').append(el('button', { type: 'button', className: 'plain', onclick: () => location.reload() }, 'Try again'));
     document.querySelectorAll('.tag, .money, #rule, .actions, #verdict').forEach((n) => { n.hidden = true; });
-    document.querySelectorAll('[aria-labelledby=more-title], [aria-labelledby=own-title], #transactions').forEach((n) => { n.hidden = true; });
+    document.querySelectorAll('#more, #own, #transactions').forEach((n) => { n.hidden = true; });
     return;
   }
   s = session;
