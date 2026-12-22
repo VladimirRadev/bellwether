@@ -61,8 +61,8 @@ export const u32 = (n) => nativeToScVal(n, { type: 'u32' });
 export const none = () => xdr.ScVal.scvVoid();
 export const xlmContract = (passphrase) => Asset.native().contractId(passphrase);
 
-/** Contract error codes of `Error` in lib.rs, for readable refusals. */
-export const ERRORS = { 1: 'NoHotKey', 2: 'HotKeyNotAllowed', 3: 'DailyLimitExceeded', 4: 'InvalidLimit' };
+/** Contract error codes of `Error` in lib.rs, and the token's own code for too little money. */
+export const ERRORS = { 1: 'NoHotKey', 2: 'HotKeyNotAllowed', 3: 'DailyLimitExceeded', 4: 'InvalidLimit', 10: 'BalanceTooLow' };
 
 // First contract error code in the diagnostic events (the host reports only Error(Auth, ...)).
 // shortcut: takes the first error of any contract, so a token's own #2/#3 would read as ours;
@@ -131,7 +131,8 @@ export class Client {
   async #submit(tx) {
     tx.sign(this.source);
     const sent = await this.server.sendTransaction(tx);
-    if (sent.status !== 'PENDING') throw new Refused(JSON.stringify(sent.errorResult ?? sent));
+    if (sent.status === 'ERROR') throw new Refused(JSON.stringify(sent.errorResult));
+    if (sent.status !== 'PENDING') throw new Error(`the network is busy (${sent.status}), try again`);
     return { hash: sent.hash, done: await this.server.pollTransaction(sent.hash, { attempts: 30 }) };
   }
 

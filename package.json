@@ -11,8 +11,8 @@
   "scripts": {
     "demo": "node js/cli.js demo",
     "test": "node --test js/test/*.test.js",
-    "build:web": "esbuild web/app.js --bundle --format=esm --minify --outfile=web/dist/app.js && cp -R web/index.html web/style.css web/fonts web/dist/ && cp contracts/account/bellwether_account.wasm web/dist/account.wasm",
-    "start": "npm run build:web && esbuild --servedir=web/dist --serve=127.0.0.1:8787",
+    "build:web": "node tools/build-web.mjs",
+    "start": "node tools/build-web.mjs --serve",
     "build:contract": "stellar contract build && cmp target/wasm32v1-none/release/bellwether_account.wasm contracts/account/bellwether_account.wasm"
   },
   "dependencies": {

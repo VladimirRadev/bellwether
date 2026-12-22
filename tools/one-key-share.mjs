@@ -39,4 +39,4 @@ await Promise.all(Array.from({ length: 8 }, async () => {
     if (a.signers.some((s) => s.type === 'ed25519_public_key' && s.weight >= need)) oneKey++;
   }
 }));
-console.log(`${oneKey} of ${total} accounts that sent a payment on mainnet between ${last} and ${first} can be emptied with one key (${((100 * oneKey) / total).toFixed(1)} %)`);
+console.log(`${oneKey} of ${total} accounts that sent a payment on mainnet between ${last} and ${first} can be emptied with one key (${((100 * oneKey) / total).toFixed(1)} %); ${seen.size - total} more were closed since`);

@@ -23,12 +23,14 @@ const sign = async (_preimage, payload) => ({
   signatureScVal: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Hot'), xdr.ScVal.scvBytes(stolen.sign(payload))]),
 });
 const first = await server.simulateTransaction(await pay());
+if (first.error) throw new Error('The network refused the call itself. Does the account hold that much?');
 const auth = await Promise.all(first.result.auth.map((e) => authorizeEntry(e, sign, first.latestLedger + 50, Networks.TESTNET)));
 
 const answer = await server.simulateTransaction(await pay(auth));
 if (answer.error) {
-  // #3 = over the daily limit, #2 = not allowed with this key
-  console.log(`Refused: ${answer.error.match(/Error\(Contract, #\d+\)/)?.[0] ?? answer.error}`);
+  // The account's own error number: 3 = over the daily limit, 2 = not allowed with this key.
+  const events = JSON.stringify(answer.events, (_, v) => (typeof v === 'bigint' ? String(v) : v));
+  console.log(`Refused, account error ${/"contract":(\d+)/.exec(events)?.[1] ?? answer.error}`);
 } else {
   const tx = rpc.assembleTransaction(await pay(auth), answer).build();
   tx.sign(me);

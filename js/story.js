@@ -10,6 +10,12 @@ export const XLM = 10_000_000n; // stroops per XLM
 export const START = 100n; // XLM in a fresh account
 export const LIMIT = 5n; // XLM per UTC day the everyday key may send
 
+/** "0.5" -> 5000000n */
+export function stroops(text) {
+  const [whole, part = ''] = text.split('.');
+  return BigInt(whole) * XLM + BigInt(part.padEnd(7, '0'));
+}
+
 const invoke = (contract, fn, args) => Operation.invokeContractFunction({ contract, function: fn, args });
 
 /**
@@ -25,7 +31,7 @@ export async function openAccount(wasm, record = () => {}, everyday = Keypair.ra
   const { contractId: account, upload, create } = await ownerClient.deploy(wasm, owner.publicKey, everyday.rawPublicKey());
   if (upload) record('upload the contract code', upload);
   record('create the account with both keys', create);
-  const s = { account, xlm, owner, everyday, thief: thief.publicKey(), ownerClient, thiefClient: new Client({ source: thief }) };
+  const s = { account, xlm, owner, everyday, thief: thief.publicKey(), ownerClient, thiefClient: new Client({ source: thief }), left: START * XLM };
   // Two source accounts, so both transactions can enter the same ledger.
   await Promise.all([
     new Client({ source: bank }).call(xlm, 'transfer', [addr(bank.publicKey()), addr(account), i128(START * XLM)])

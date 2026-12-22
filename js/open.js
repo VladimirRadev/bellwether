@@ -31,8 +31,12 @@ export async function openPrepared(list, { faucet = friendbot, client = (source)
   for (const { account, key, payer } of [...list].sort(() => Math.random() - 0.5)) {
     const thief = funded ? own : Keypair.fromSecret(payer);
     const s = { account, xlm, everyday: Keypair.fromSecret(key), thief: thief.publicKey(), thiefClient: client(thief) };
-    const [left, spent] = await Promise.all([balance(s), s.thiefClient.view(account, 'spent_today', addr(xlm))]);
-    if (spent === 0n && left >= LIMIT * XLM) return s;
+    try {
+      const [left, spent] = await Promise.all([balance(s), s.thiefClient.view(account, 'spent_today', addr(xlm))]);
+      if (spent === 0n && left >= LIMIT * XLM) return { ...s, left };
+    } catch {
+      // The keys are public, so a visitor can have emptied this fee payer: take the next account.
+    }
   }
-  throw new Error('every prepared account was used today');
+  throw new Error('no prepared account is free today');
 }

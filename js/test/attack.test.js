@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Address, Keypair, Networks, StrKey, hash, xdr } from '@stellar/stellar-sdk';
-import { Client, Refused, addr, i128 } from '../account.js';
+import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
+import { CONTEXT, Client, Refused, addr, bytes, i128, pqKeygen } from '../account.js';
 import { openBest, openPrepared } from '../open.js';
-import { ATTACKS, take } from '../story.js';
+import { ATTACKS, replaceKey, stroops, take } from '../story.js';
 
 const account = StrKey.encodeContract(new Uint8Array(32).fill(9));
 const token = StrKey.encodeContract(new Uint8Array(32).fill(3));
@@ -20,6 +21,7 @@ function network(answer) {
   const payer = Keypair.random();
   const c = new Client({ source: payer });
   const sent = [];
+  const asked = [];
   const unsigned = (tx) => new xdr.SorobanAuthorizationEntry({
     credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({
       address: new Address(account).toScAddress(), nonce: 42n, signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid(),
@@ -45,10 +47,22 @@ function network(answer) {
     getContractData: async () => ({ val: { contractData: { val: { instance: { executable: { wasmHash } } } } } }),
     sendTransaction: async (tx) => { sent.push(tx.toEnvelope().v1.tx); return { status: 'PENDING', hash: 'ab' }; },
     pollTransaction: async () => ({ ledger: 11, ...answer }),
-    getTransaction: async () => ({ envelopeXdr: { v1: { tx: sent[0] } } }),
+    getTransaction: async (h) => { asked.push(h); return { envelopeXdr: { v1: { tx: sent[0] } } }; },
   };
-  return { c, sent };
+  return { c, sent, asked };
 }
+/** The signature in a sent transaction, with the 32 bytes it must cover. */
+function signatureOf(tx) {
+  const entry = tx.operations[0].body.invokeHostFunctionOp.auth[0];
+  const cred = entry.credentials.address;
+  const payload = hash(xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(new xdr.HashIdPreimageSorobanAuthorization({
+    networkId: hash(Networks.TESTNET), nonce: 42n, signatureExpirationLedger: cred.signatureExpirationLedger, invocation: entry.rootInvocation,
+  })).toXdr());
+  const [tag, sig] = cred.signature.vec;
+  return { kind: tag.sym.toString(), sig: sig.bytes.value, payload };
+}
+const callOf = (tx) => tx.operations[0].body.invokeHostFunctionOp.hostFunction.invokeContract;
+const b64 = (k) => k.toXdr('base64');
 const error = (value) => [{ event: { body: { data: { vec: [{ type: 'scvError', error: value }] } } } }];
 const session = (c) => ({ account, xlm: token, everyday: Keypair.random(), thief: Keypair.random().publicKey(), thiefClient: c });
 
@@ -57,20 +71,16 @@ test('an attack is submitted, names every entry __check_auth reads, and reports 
   const s = session(c);
   assert.deepEqual(await take(s, 100n), { hash: 'ab', ledger: 11, refused: 'DailyLimitExceeded' });
   const { footprint } = sent[0].ext.sorobanData.resources;
-  const b64 = (k) => k.toXdr('base64');
   assert.deepEqual(footprint.readOnly.map(b64).sort(), [
     instance, perToken('Limit'), xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: wasmHash })),
   ].map(b64).sort());
   assert.deepEqual(footprint.readWrite.map(b64), [b64(perToken('Spent'))]);
-  const { hostFunction, auth } = sent[0].operations[0].body.invokeHostFunctionOp;
-  const cred = auth[0].credentials.address;
-  const payload = hash(xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(new xdr.HashIdPreimageSorobanAuthorization({
-    networkId: hash(Networks.TESTNET), nonce: 42n, signatureExpirationLedger: cred.signatureExpirationLedger, invocation: auth[0].rootInvocation,
-  })).toXdr());
-  const [tag, sig] = cred.signature.vec;
-  assert.equal(tag.sym.toString(), 'Hot');
-  assert.ok(s.everyday.verify(payload, sig.bytes.value));
-  assert.equal(b64(hostFunction.invokeContract.args[2]), b64(i128(100n)));
+  const { kind, sig, payload } = signatureOf(sent[0]);
+  assert.equal(kind, 'Hot');
+  assert.ok(s.everyday.verify(payload, sig));
+  const call = callOf(sent[0]);
+  assert.equal(call.functionName.toString(), 'transfer');
+  assert.deepEqual(call.args.map(b64), [addr(account), addr(s.thief), i128(100n)].map(b64));
 });
 
 test('an attack that works says so instead of hiding it', async () => {
@@ -84,9 +94,10 @@ test('an unanswered transaction is an error, not a refusal', async () => {
 });
 
 test('replay sends the signed authorization from the ledger again, byte for byte', async () => {
-  const { c, sent } = network({ status: 'SUCCESS' });
+  const { c, sent, asked } = network({ status: 'SUCCESS' });
   const first = await take(session(c), 5n);
   await c.replay(first.hash);
+  assert.deepEqual(asked, [first.hash]);
   const auth = (tx) => tx.operations[0].body.invokeHostFunctionOp.auth[0].toXdr('base64');
   assert.equal(auth(sent[1]), auth(sent[0]));
 });
@@ -95,16 +106,55 @@ test('Refused names a signature that was already used', () => {
   assert.equal(new Refused('x', error({ type: 'sceAuth', code: { name: 'scecExistingValue' } })).code, 'SignatureUsed');
 });
 
-test('every listed attack aims at the account and expects a refusal', async () => {
-  const calls = { raise: 'set_daily_limit', swap: 'set_hot_key', owner: 'rotate_pq_key', approve: 'approve', forge: 'transfer' };
+test('Refused names the first error, not the general ones the network adds after it', () => {
+  const events = [...error({ type: 'sceContract', contractCode: 3 }), ...error({ type: 'sceAuth', code: { name: 'scecInvalidAction' } }), ...error({ type: 'sceContract', contractCode: 2 })];
+  assert.equal(new Refused('x', events).code, 'DailyLimitExceeded');
+});
+
+test('every listed attack makes the call it names, with the key it names', async () => {
+  const xlm = (n) => i128(BigInt(n) * 10_000_000n);
+  const calls = {
+    raise: [account, 'set_daily_limit', (a) => assert.deepEqual(a.map(b64), [addr(token), xlm(1000)].map(b64))],
+    swap: [account, 'set_hot_key', (a, s) => assert.notEqual(b64(a[0]), b64(bytes(s.everyday.rawPublicKey())))],
+    owner: [account, 'rotate_pq_key', ([key, proof]) => assert.ok(
+      ml_dsa65.verify(proof.bytes.value, addr(account).toXdr(), key.bytes.value, { context: CONTEXT }))],
+    approve: [token, 'approve', (a, s) => assert.deepEqual(a.slice(0, 3).map(b64), [addr(account), addr(s.thief), xlm(100)].map(b64))],
+    forge: [token, 'transfer', (a, s) => assert.deepEqual(a.map(b64), [addr(account), addr(s.thief), xlm(50)].map(b64))],
+  };
   assert.deepEqual(ATTACKS.map((a) => a.id), Object.keys(calls));
   for (const a of ATTACKS) {
     assert.ok(a.expected);
     const { c, sent } = network({ status: 'FAILED', diagnosticEventsXdr: error({ type: 'sceContract', contractCode: 2 }) });
-    await a.run(session(c));
-    const { invokeContract } = sent[0].operations[0].body.invokeHostFunctionOp.hostFunction;
-    assert.equal(invokeContract.functionName.toString(), calls[a.id]);
+    const s = session(c);
+    await a.run(s);
+    const call = callOf(sent[0]);
+    const [contract, name, checkArgs] = calls[a.id];
+    assert.equal(b64(xdr.ScVal.scvAddress(call.contractAddress)), b64(addr(contract)));
+    assert.equal(call.functionName.toString(), name);
+    checkArgs(call.args, s);
+    const { kind, sig, payload } = signatureOf(sent[0]);
+    if (a.id === 'forge') assert.equal(kind, 'Pq');
+    else assert.ok(kind === 'Hot' && s.everyday.verify(payload, sig));
   }
+});
+
+test('replaceKey installs a new everyday key with the owner signature', async () => {
+  const owner = pqKeygen();
+  const s = { account, owner, everyday: Keypair.random() };
+  let call;
+  s.ownerClient = { call: async (...a) => { call = a; return { hash: 'cd' }; } };
+  const r = await replaceKey(s);
+  const [contract, name, [key], signer] = call;
+  assert.deepEqual([contract, name, b64(key)], [account, 'set_hot_key', b64(bytes(r.everyday.rawPublicKey()))]);
+  assert.notEqual(r.everyday.publicKey(), s.everyday.publicKey());
+  const payload = new Uint8Array(32).fill(4);
+  const { signatureScVal: { vec: [tag, sig] } } = await signer(undefined, payload);
+  assert.equal(tag.sym.toString(), 'Pq');
+  assert.ok(ml_dsa65.verify(sig.bytes.value, payload, owner.publicKey, { context: CONTEXT }));
+});
+
+test('amounts are read exactly', () => {
+  assert.deepEqual(['5', '0.5', '0.0000001', '12.34'].map(stroops), [50_000_000n, 5_000_000n, 1n, 123_400_000n]);
 });
 
 test('openBest falls back in order and never waits longer than allowed', async () => {
@@ -134,7 +184,12 @@ test('openPrepared skips accounts that were used today or are nearly empty', asy
   assert.equal(payer, Keypair.fromSecret(list[2].payer).publicKey(), 'the published payer pays when the faucet is down');
   await openPrepared(list, { faucet: async () => {}, client });
   assert.notEqual(payer, Keypair.fromSecret(list[2].payer).publicKey());
-  await assert.rejects(openPrepared(list.slice(0, 2), { faucet: down, client }), /used today/);
+  await assert.rejects(openPrepared(list.slice(0, 2), { faucet: down, client }), /free today/);
+  // Somebody closed one published payer: the others still work.
+  const dead = Keypair.fromSecret(list[0].payer).publicKey();
+  list[0].spent = 0n;
+  const broken = (source) => (source.publicKey() === dead ? { view: async () => { throw new Error('Account not found'); } } : client(source));
+  for (let i = 0; i < 20; i++) assert.equal((await openPrepared(list, { faucet: down, client: broken })).account, list[2].account);
 });
 
 test('the wasm the page ships is the one named in the README', async () => {
