@@ -15,8 +15,9 @@ Everything here runs on the Stellar test network with test coins, and nobody has
 ## The problem
 
 On a normal Stellar account, one leaked private key is the whole account. Keys leak through phishing pages, stolen
-laptops and server logs. We looked at the accounts that sent a payment on Stellar mainnet between 14:36 and 14:50
-UTC on 22 December 2026: **860 of 865 can be emptied with one key** (`node tools/one-key-share.mjs`, read-only).
+laptops and server logs. We looked at 1,000 accounts that sent a payment on Stellar mainnet between 14:36 and 14:50
+UTC on 22 December 2026. 865 of them still existed a moment later, and **860 of those 865 can be emptied with one key**
+(`node tools/one-key-share.mjs`, read-only).
 
 There is also a slower reason. A `G…` address *is* an Ed25519 public key, and a large enough quantum computer could work
 out the private key from it. No computer can do that today. When one can, every such account is in the same position as
@@ -42,7 +43,7 @@ The validators enforce this inside the account contract. It does not depend on o
 - **From your terminal** (Node 22.12 or newer), with the key and the account that the page shows you. The
   first start takes about a minute, because it downloads the Stellar SDK:
   ```sh
-  npx --yes github:VladimirRadev/stolen-key steal <private key> <account> 100
+  npx --yes github:VladimirRadev/stolen-key steal <private key> <account> 20
   ```
 - **The whole story in one command**, on a new account, about 2 minutes. It needs only Node:
   ```sh
@@ -62,7 +63,7 @@ when the test network cannot make a new one, you get one of 20 that we made on 2
 | Working product (30) | [The page](https://vladimirradev.github.io/stolen-key/), or `npm run demo`: 24 real testnet transactions, 12 of them refused, [all listed here](#what-we-tried) |
 | Innovation (25) | [What is new](#what-is-new-here): the account publishes its own key and asks you to rob it |
 | Market fit (25) | [860 of 865 active mainnet accounts](#the-problem) can be emptied with one key; [who would use this first](#the-way-to-production) |
-| Code quality (20) | [32 contract tests](contracts/account/src/test.rs), 8 of them a thief with real signatures; [16 client tests](js/test); [CI](.github/workflows/ci.yml) rebuilds the contract and compares it byte for byte with the one on the network |
+| Code quality (20) | [33 contract tests](contracts/account/src/test.rs), 9 of them a thief with real signatures; [19 client tests](js/test); [CI](.github/workflows/ci.yml) rebuilds the contract and checks that it is byte for byte the file we uploaded to the network |
 
 ## What we tried
 
@@ -90,14 +91,23 @@ thief's hands. Each refusal is a **failed transaction on the ledger**, not a war
 | Take 1 XLM with the stolen key | **Refused:** `BadSignature` | [391062346e…](https://stellar.expert/explorer/testnet/tx/391062346e02784e0a6372e825b4f1e9d3a61110d6409bff1cddac8df216763d) |
 | Take 1 XLM with the old owner key | **Refused:** `BadSignature` | [f75d97925e…](https://stellar.expert/explorer/testnet/tx/f75d97925efb4b89780e93ff1e38f35b0a4aad93c196841a4e856405899ad472) |
 
+`DailyLimitExceeded` = over the daily limit. `HotKeyNotAllowed` = this key may only send a token the owner allowed.
+`BadSignature` = the signature does not belong to the account. `SignatureUsed` = each signature works once.
+
 The thief got **5 of 100 XLM**. The owner's side of the same run:
 
 | What the owner did | Proof | CPU instructions | Fee |
 |---|---|---:|---:|
+| Created the account with both keys | [4ed45f1d8f…](https://stellar.expert/explorer/testnet/tx/4ed45f1d8f721d475fd5b2c19d2064f315aa63b2851e7a12ff5a5816b5bbbf84) | 1,117,706 | 55.3670 XLM |
+| Put 100 XLM in | [620bba7787…](https://stellar.expert/explorer/testnet/tx/620bba7787579bec931d435a8573f0e17f8040641c3da993a00c2690a8beff40) | 245,621 | 24.5622 XLM |
+| Put 100 GOLD in, a second token without a limit | [595f3a4cdc…](https://stellar.expert/explorer/testnet/tx/595f3a4cdc457eb70e63c818b93d5e826bfa8e1a93471499a78fe44f260b6971) | 255,278 | 24.5621 XLM |
 | Allowed the everyday key 5 XLM a day | [7fed0ece83…](https://stellar.expert/explorer/testnet/tx/7fed0ece83da50a67d38d42971d02405299904815483878134e1a4bb8f8ef956) | 3,939,808 | 3.6913 XLM |
 | Replaced the stolen key | [6622d3aef2…](https://stellar.expert/explorer/testnet/tx/6622d3aef23d599b5bb3ca83d543e7f5286038d324edd4f0e8eaba3eaaca213d) | 3,914,179 | 0.0070 XLM |
 | Paid 20 XLM, no limit | [883f406e1e…](https://stellar.expert/explorer/testnet/tx/883f406e1e43203d3c4fa9b8dc379d28c4cd1ef3f8f32f55a9cc7ef1ddbf48ba) | 3,626,690 | 0.0072 XLM |
 | Replaced the owner key as well | [aac565061d…](https://stellar.expert/explorer/testnet/tx/aac565061d2d4859adbdb2829b4e9f7d15c144006815bc8ec6c4a9cbfa5f6bb0) | 7,240,400 | 0.0094 XLM |
+
+The first four fees are mostly storage rent. The test network was over its storage target that day, so its rent was several hundred
+times higher than two days earlier, when creating an account cost 0.16 XLM and a payment with the owner key 0.0018 XLM.
 
 Attacks that need two days or a contract of the thief are in the contract tests, with real signatures: many payments
 in one transaction, a payment hidden below another contract call, a payment that is undone and repeated, a payment signed
@@ -152,9 +162,15 @@ them also cap an everyday key, so the cap alone is not new. We did not find thes
   two days' worth within minutes. Test: `thief_gets_the_limit_again_on_the_next_utc_day`.
 - **It does not notice the theft.** The owner has to see it and replace the key. Each payment with the everyday key emits a
   `HotSpend` event that a watcher can follow; we have not built a watcher.
+- **A skilled thief can try to delay the replacement.** Every signature carries a one-time number, and these numbers belong to the
+  account, not to the key. A thief who sees the owner's transaction before the network applies it can use up its number with a
+  tiny payment, and the owner has to send again. He must win that race every time, he never gets more than the daily limit, and
+  the owner can send several replacements at once. Test: `thief_can_delay_the_owner_by_using_the_same_nonce_first`.
 - **A thief can use up the day's limit**, and then the owner has to pay with the owner key until the next day.
 - **It does not protect the owner key.** Whoever has that one has the account.
 - **The everyday key is not post-quantum.** That is the trade: it is small, cheap and known to every wallet, and its loss is capped.
+- **One owner key per account.** Do not reuse an owner key for a second account: with an older form of the authorization, one
+  signature could count for both. Our client makes a new key for each account.
 - **On the page, both keys live in your browser tab.** That is fine for a test account and wrong for a real one.
 - **Not audited, test network only.**
 - **Accounts sleep.** Stellar archives contract data that nobody touches. Each use renews the account's entries to about 7 days
@@ -175,8 +191,8 @@ Nothing in the flow is mocked. The coins come from the test network's public fau
 ## Tests and layout
 
 ```sh
-npm test                 # 16 client tests
-cargo test               # 32 contract tests
+npm test                 # 19 client tests
+cargo test               # 33 contract tests
 npm run build:contract   # needs Stellar CLI 30; also checks that the build equals the shipped wasm
 ```
 
@@ -188,7 +204,7 @@ js/open.js                    fresh account, prepared account or recorded run
 js/cli.js                     demo and steal commands
 web/                          the page; prepared.json holds the published keys of the prepared accounts
 examples/own-code.mjs         an attack with only the official SDK
-tools/                        prepared accounts, and the one-key count on mainnet
+tools/                        page build, prepared accounts, the one-key count on mainnet
 evidence/testnet-run.json     the recorded run
 ```
 
