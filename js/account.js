@@ -1,4 +1,4 @@
-// Bellwether client: keys, signers and transaction flow for the post-quantum smart account.
+// Stolen Key client: keys, signers and transaction flow for the smart account.
 // Runs unchanged in Node 22+ and in the browser (no fs, no Buffer).
 import {
   Address,
@@ -7,8 +7,11 @@ import {
   Keypair,
   Networks,
   Operation,
+  SorobanDataBuilder,
+  StrKey,
   TransactionBuilder,
   authorizeEntry,
+  hash,
   nativeToScVal,
   rpc,
   scValToNative,
@@ -54,6 +57,7 @@ export const hotSigner = (keypair) => async (_preimage, payload) => ({
 export const bytes = (b) => xdr.ScVal.scvBytes(b);
 export const addr = (a) => new Address(a).toScVal();
 export const i128 = (n) => nativeToScVal(BigInt(n), { type: 'i128' });
+export const u32 = (n) => nativeToScVal(n, { type: 'u32' });
 export const none = () => xdr.ScVal.scvVoid();
 export const xlmContract = (passphrase) => Asset.native().contractId(passphrase);
 
@@ -78,7 +82,8 @@ export class Refused extends Error {
     const e = firstError(events);
     const code = e?.type === 'sceContract' ? e.contractCode : /Error\(Contract, #(\d+)\)/.exec(detail)?.[1];
     const crypto = e?.type === 'sceCrypto' || /Error\(Crypto/.test(detail);
-    const name = ERRORS[code] ?? (crypto ? 'BadSignature' : 'HostError');
+    const used = e?.type === 'sceAuth' && e.code?.name === 'scecExistingValue'; // the nonce is already spent
+    const name = ERRORS[code] ?? (crypto ? 'BadSignature' : used ? 'SignatureUsed' : 'HostError');
     super(`refused by the network: ${name}`);
     this.code = name;
     this.detail = detail;
@@ -106,12 +111,28 @@ export class Client {
     this.source = source;
   }
 
-  async #build(func, auth = []) {
+  async #build(func, auth = [], { sorobanData } = {}) {
     const account = await this.server.getAccount(this.source.publicKey());
-    return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: this.passphrase })
+    const b = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: this.passphrase })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
-      .setTimeout(120)
-      .build();
+      .setTimeout(120);
+    return (sorobanData ? b.setSorobanData(sorobanData) : b).build();
+  }
+
+  #sign(auth, func, signer, latestLedger) {
+    if (!signer) throw new Error('this call needs a smart-account signature');
+    auth.filter(isAddressCreds).forEach((e) => assertEntryMatches(e, func));
+    const validUntil = latestLedger + 100;
+    return Promise.all(
+      auth.map((e) => (isAddressCreds(e) ? authorizeEntry(e, signer, validUntil, this.passphrase) : e)),
+    );
+  }
+
+  async #submit(tx) {
+    tx.sign(this.source);
+    const sent = await this.server.sendTransaction(tx);
+    if (sent.status !== 'PENDING') throw new Refused(JSON.stringify(sent.errorResult ?? sent));
+    return { hash: sent.hash, done: await this.server.pollTransaction(sent.hash, { attempts: 30 }) };
   }
 
   async #simulate(tx) {
@@ -129,30 +150,69 @@ export class Client {
     const func = op.body.invokeHostFunctionOp.hostFunction;
     let sim = await this.#simulate(await this.#build(func));
     let auth = sim.result?.auth ?? [];
-    if (auth.some(isAddressCreds)) {
-      if (!signer) throw new Error('this call needs a smart-account signature');
-      auth.filter(isAddressCreds).forEach((e) => assertEntryMatches(e, func));
-      const validUntil = sim.latestLedger + 100;
-      auth = await Promise.all(
-        auth.map((e) => (isAddressCreds(e) ? authorizeEntry(e, signer, validUntil, this.passphrase) : e)),
-      );
-    }
+    if (auth.some(isAddressCreds)) auth = await this.#sign(auth, func, signer, sim.latestLedger);
     const tx = await this.#build(func, auth);
     sim = await this.#simulate(tx);
     const prepared = rpc.assembleTransaction(tx, sim).build();
-    prepared.sign(this.source);
-    const sent = await this.server.sendTransaction(prepared);
-    if (sent.status === 'ERROR') throw new Refused(JSON.stringify(sent.errorResult ?? sent));
-    const done = await this.server.pollTransaction(sent.hash, { attempts: 30 });
-    if (done.status !== 'SUCCESS') throw new Error(`transaction ${sent.hash} ended ${done.status}`);
+    const { hash: txHash, done } = await this.#submit(prepared);
+    if (done.status !== 'SUCCESS') throw new Error(`transaction ${txHash} ended ${done.status}`);
     return {
-      hash: sent.hash,
+      hash: txHash,
       ledger: done.ledger,
       result: done.returnValue ? scValToNative(done.returnValue) : undefined,
       cpuInstructions: sim.transactionData.build().resources.instructions,
       txBytes: prepared.toEnvelope().toXdr().length,
       feeCharged: Number(done.resultXdr.feeCharged),
     };
+  }
+
+  /**
+   * Attack `account`: sign `op` with a stolen key and submit it even when simulation says no, so the
+   * answer comes from the validators and a refusal is a failed transaction anyone can open.
+   * Returns `{ hash, ledger, refused }`; `refused` is the reason, or undefined when the call worked.
+   */
+  async attack(account, op, signer) {
+    const func = op.body.invokeHostFunctionOp.hostFunction;
+    const sim = await this.#simulate(await this.#build(func));
+    const auth = await this.#sign(sim.result.auth, func, signer, sim.latestLedger);
+    // Simulation cannot list the ledger entries of a refused call, so name what __check_auth touches.
+    const contract = new Address(account).toScAddress();
+    const { executable } = (await this.server.getContractData(account, xdr.ScVal.scvLedgerKeyContractInstance()))
+      .val.contractData.val.instance;
+    const entry = (key) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+      contract, key, durability: xdr.ContractDataDurability.persistent,
+    }));
+    const token = xdr.ScVal.scvAddress(func.invokeContract.contractAddress);
+    const perToken = (name) => entry(xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name), token]));
+    const data = new SorobanDataBuilder(sim.transactionData.build());
+    const has = new Set([...data.getReadOnly(), ...data.getReadWrite()].map((k) => k.toXdr('base64')));
+    const missing = (keys) => keys.filter((k) => !has.has(k.toXdr('base64')));
+    data.appendFootprint(
+      missing([
+        entry(xdr.ScVal.scvLedgerKeyContractInstance()),
+        xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: executable.wasmHash })),
+        perToken('Limit'),
+      ]),
+      missing([perToken('Spent')]),
+    );
+    return this.#force(func, auth, data);
+  }
+
+  /** Copy the signed authorization of an earlier transaction from the public ledger and use it again. */
+  async replay(txHash) {
+    const { envelopeXdr } = await this.server.getTransaction(txHash);
+    const { operations, ext } = envelopeXdr.v1.tx;
+    const { hostFunction, auth } = operations[0].body.invokeHostFunctionOp;
+    return this.#force(hostFunction, auth, new SorobanDataBuilder(ext.sorobanData));
+  }
+
+  async #force(func, auth, data) {
+    const fee = 1_000_000_000n; // 100 test XLM is far above what these calls need; the unused part is refunded
+    const sorobanData = data.setResources(20_000_000, 60_000, 20_000).setResourceFee(fee).build();
+    const { hash: txHash, done } = await this.#submit(await this.#build(func, auth, { sorobanData }));
+    if (done.status === 'NOT_FOUND') throw new Error(`transaction ${txHash} did not reach the ledger in time`);
+    const refused = done.status === 'SUCCESS' ? undefined : new Refused(txHash, done.diagnosticEventsXdr).code;
+    return { hash: txHash, ledger: done.ledger, refused };
   }
 
   /** Read-only call: simulate and decode the return value. */
@@ -166,13 +226,16 @@ export class Client {
     return this.send(Operation.invokeContractFunction({ contract, function: method, args }), { signer });
   }
 
-  /** Upload the wasm and create a Bellwether account owned by `pqPublicKey`. */
+  /** Create an account owned by `pqPublicKey`; uploads the wasm only when the network does not have it. */
   async deploy(wasm, pqPublicKey, hotPublicKey) {
-    const up = await this.send(Operation.uploadContractWasm({ wasm }));
+    const wasmHash = hash(wasm);
+    const code = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: wasmHash }));
+    const known = (await this.server.getLedgerEntries(code)).entries.length > 0;
+    const up = known ? undefined : await this.send(Operation.uploadContractWasm({ wasm }));
     const created = await this.send(
       Operation.createCustomContract({
         address: new Address(this.source.publicKey()),
-        wasmHash: up.result,
+        wasmHash,
         salt: crypto.getRandomValues(new Uint8Array(32)),
         constructorArgs: [bytes(pqPublicKey), hotPublicKey ? bytes(hotPublicKey) : none()],
       }),
@@ -182,7 +245,7 @@ export class Client {
 }
 
 export async function friendbot(publicKey, url = TESTNET.friendbot) {
-  const r = await fetch(`${url}?addr=${encodeURIComponent(publicKey)}`);
+  const r = await fetch(`${url}?addr=${encodeURIComponent(publicKey)}`, { signal: AbortSignal.timeout(20_000) });
   if (!r.ok && r.status !== 400) throw new Error(`friendbot ${r.status}`); // 400 = already funded
 }
 

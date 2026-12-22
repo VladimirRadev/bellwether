@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
-import { CONTEXT, pqKeygen } from '../bellwether.js';
+import { CONTEXT, pqKeygen } from '../account.js';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 

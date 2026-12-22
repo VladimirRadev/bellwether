@@ -1,143 +1,211 @@
 {
   "network": "testnet",
-  "startedAt": "2026-12-20T12:19:13.866Z",
+  "startedAt": "2026-12-22T14:46:12.215Z",
   "steps": [
     {
-      "step": "upload wasm",
-      "hash": "b61ec4b249df3c72d4104b80bd5daf9039851a6ec216592dd9de78c32ba61678",
-      "ledger": 6349101,
-      "result": {
-        "0": 139,
-        "1": 235,
-        "2": 254,
-        "3": 35,
-        "4": 79,
-        "5": 252,
-        "6": 107,
-        "7": 85,
-        "8": 35,
-        "9": 21,
-        "10": 191,
-        "11": 7,
-        "12": 27,
-        "13": 116,
-        "14": 82,
-        "15": 194,
-        "16": 12,
-        "17": 219,
-        "18": 104,
-        "19": 186,
-        "20": 52,
-        "21": 53,
-        "22": 221,
-        "23": 128,
-        "24": 54,
-        "25": 140,
-        "26": 119,
-        "27": 178,
-        "28": 11,
-        "29": 39,
-        "30": 0,
-        "31": 160
-      },
-      "cpuInstructions": 9730311,
-      "txBytes": 10508,
-      "feeCharged": 52890168,
-      "link": "https://stellar.expert/explorer/testnet/tx/b61ec4b249df3c72d4104b80bd5daf9039851a6ec216592dd9de78c32ba61678"
-    },
-    {
-      "step": "create account (constructor stores both keys)",
-      "hash": "626ce69255379e33042efae0ce28dcce4d24edf7f120e206c4d52f32626cd83b",
-      "ledger": 6349102,
-      "result": "CD5NUD25C4JLPRP5KN5M7GP25BG2W5MTZGWJQMZQZ3L72QYY5RWDQCHB",
+      "step": "create the account with both keys",
+      "by": "owner",
+      "hash": "4ed45f1d8f721d475fd5b2c19d2064f315aa63b2851e7a12ff5a5816b5bbbf84",
+      "ledger": 6385426,
       "cpuInstructions": 1117706,
       "txBytes": 4536,
-      "feeCharged": 1595325,
-      "link": "https://stellar.expert/explorer/testnet/tx/626ce69255379e33042efae0ce28dcce4d24edf7f120e206c4d52f32626cd83b"
+      "feeCharged": 553669655,
+      "link": "https://stellar.expert/explorer/testnet/tx/4ed45f1d8f721d475fd5b2c19d2064f315aa63b2851e7a12ff5a5816b5bbbf84"
     },
     {
-      "step": "fund 100 XLM",
-      "hash": "e341beb3bf9ff5424ff615d281f587b08dad2f89af88f8faef08b688208c47df",
-      "ledger": 6349103,
-      "result": null,
+      "step": "put 100 XLM in",
+      "by": "owner",
+      "hash": "620bba7787579bec931d435a8573f0e17f8040641c3da993a00c2690a8beff40",
+      "ledger": 6385427,
       "cpuInstructions": 245621,
       "txBytes": 732,
-      "feeCharged": 708885,
-      "link": "https://stellar.expert/explorer/testnet/tx/e341beb3bf9ff5424ff615d281f587b08dad2f89af88f8faef08b688208c47df"
+      "feeCharged": 245622184,
+      "link": "https://stellar.expert/explorer/testnet/tx/620bba7787579bec931d435a8573f0e17f8040641c3da993a00c2690a8beff40"
     },
     {
-      "step": "set_daily_limit 5 XLM (ML-DSA)",
-      "hash": "843265021e19ad8b568576bb228da06a08fea32608cbcfec0bf2fd8bd01e901c",
-      "ledger": 6349104,
-      "result": null,
+      "step": "owner allows the everyday key 5 XLM a day (ML-DSA signature)",
+      "by": "owner",
+      "hash": "7fed0ece83da50a67d38d42971d02405299904815483878134e1a4bb8f8ef956",
+      "ledger": 6385427,
       "cpuInstructions": 3939808,
       "txBytes": 4104,
-      "feeCharged": 121721,
-      "link": "https://stellar.expert/explorer/testnet/tx/843265021e19ad8b568576bb228da06a08fea32608cbcfec0bf2fd8bd01e901c"
+      "feeCharged": 36913313,
+      "link": "https://stellar.expert/explorer/testnet/tx/7fed0ece83da50a67d38d42971d02405299904815483878134e1a4bb8f8ef956"
     },
     {
-      "step": "transfer 10 XLM (ML-DSA)",
-      "hash": "5e901c1a32e215b8ebd0c60fcd7cf644d22002ce0ebb509c21f5117e301fae84",
-      "ledger": 6349105,
-      "result": null,
+      "step": "put 100 GOLD in, no limit set for it",
+      "by": "owner",
+      "hash": "595f3a4cdc457eb70e63c818b93d5e826bfa8e1a93471499a78fe44f260b6971",
+      "ledger": 6385430,
+      "cpuInstructions": 255278,
+      "txBytes": 636,
+      "feeCharged": 245620686,
+      "link": "https://stellar.expert/explorer/testnet/tx/595f3a4cdc457eb70e63c818b93d5e826bfa8e1a93471499a78fe44f260b6971"
+    },
+    {
+      "step": "take everything (100 XLM)",
+      "by": "thief",
+      "hash": "0b68c1822514144a6a92e0840a267dfa5b899b334de995c695ad08f1882da31d",
+      "ledger": 6385431,
+      "refused": "DailyLimitExceeded",
+      "link": "https://stellar.expert/explorer/testnet/tx/0b68c1822514144a6a92e0840a267dfa5b899b334de995c695ad08f1882da31d"
+    },
+    {
+      "step": "take 1 XLM",
+      "by": "thief",
+      "hash": "d3c9a9690c13ea42a11bd2d3c97112ab321e3df27c5f295c6058ebdd31eefe34",
+      "ledger": 6385432,
+      "link": "https://stellar.expert/explorer/testnet/tx/d3c9a9690c13ea42a11bd2d3c97112ab321e3df27c5f295c6058ebdd31eefe34"
+    },
+    {
+      "step": "send the same signed payment again",
+      "by": "thief",
+      "hash": "dd72010d7339f6e240a886ba99f0b32ee879bc1ac4938e055fde9dd50c48f8eb",
+      "ledger": 6385433,
+      "refused": "SignatureUsed",
+      "link": "https://stellar.expert/explorer/testnet/tx/dd72010d7339f6e240a886ba99f0b32ee879bc1ac4938e055fde9dd50c48f8eb"
+    },
+    {
+      "step": "take 1 XLM more (2 of 5 today)",
+      "by": "thief",
+      "hash": "dc558a0f251f65e5b0d567140db84d518fa80d40f8c12d05e7dabc17a50aad41",
+      "ledger": 6385434,
+      "link": "https://stellar.expert/explorer/testnet/tx/dc558a0f251f65e5b0d567140db84d518fa80d40f8c12d05e7dabc17a50aad41"
+    },
+    {
+      "step": "take 1 XLM more (3 of 5 today)",
+      "by": "thief",
+      "hash": "7255370806e6000ec268dc59cb14051da97c6be595b85ce834be9068efe76355",
+      "ledger": 6385435,
+      "link": "https://stellar.expert/explorer/testnet/tx/7255370806e6000ec268dc59cb14051da97c6be595b85ce834be9068efe76355"
+    },
+    {
+      "step": "take 1 XLM more (4 of 5 today)",
+      "by": "thief",
+      "hash": "6ce4efde08b380b037f3a7c74a5c617ca118e0f353fe47c1daeba2fe82f77bf2",
+      "ledger": 6385436,
+      "link": "https://stellar.expert/explorer/testnet/tx/6ce4efde08b380b037f3a7c74a5c617ca118e0f353fe47c1daeba2fe82f77bf2"
+    },
+    {
+      "step": "take 1 XLM more (5 of 5 today)",
+      "by": "thief",
+      "hash": "10353d6c3b867defcba7ef33d10cb07120cab0b0576440e5af89eefabf0add80",
+      "ledger": 6385437,
+      "link": "https://stellar.expert/explorer/testnet/tx/10353d6c3b867defcba7ef33d10cb07120cab0b0576440e5af89eefabf0add80"
+    },
+    {
+      "step": "take 1 XLM more (6 of 5)",
+      "by": "thief",
+      "hash": "68ec46da212e716b5d9d04fcf6e68f97f564e6867fc079bbde960dc8353eac8c",
+      "ledger": 6385438,
+      "refused": "DailyLimitExceeded",
+      "link": "https://stellar.expert/explorer/testnet/tx/68ec46da212e716b5d9d04fcf6e68f97f564e6867fc079bbde960dc8353eac8c"
+    },
+    {
+      "step": "take the smallest amount there is (0.0000001 XLM)",
+      "by": "thief",
+      "hash": "dcd465d56ec7ba560b5b206cb1059558ea70dd18cb69fb718043060012a33160",
+      "ledger": 6385439,
+      "refused": "DailyLimitExceeded",
+      "link": "https://stellar.expert/explorer/testnet/tx/dcd465d56ec7ba560b5b206cb1059558ea70dd18cb69fb718043060012a33160"
+    },
+    {
+      "step": "send away another token the account holds (1 GOLD)",
+      "by": "thief",
+      "hash": "b526cdb58126e9c46555466ff05ec9afab2129e16c82b037dbd9f71430eae871",
+      "ledger": 6385440,
+      "refused": "HotKeyNotAllowed",
+      "link": "https://stellar.expert/explorer/testnet/tx/b526cdb58126e9c46555466ff05ec9afab2129e16c82b037dbd9f71430eae871"
+    },
+    {
+      "step": "Raise the daily limit to 1,000 XLM",
+      "by": "thief",
+      "hash": "b5e1f0cc3de8afd675c1f0eb6249d398b7bf0602e5f419d6c2b19e50c14407df",
+      "ledger": 6385441,
+      "refused": "HotKeyNotAllowed",
+      "link": "https://stellar.expert/explorer/testnet/tx/b5e1f0cc3de8afd675c1f0eb6249d398b7bf0602e5f419d6c2b19e50c14407df"
+    },
+    {
+      "step": "Put my own everyday key in",
+      "by": "thief",
+      "hash": "5056d21105e01df65fac0fe81d98fbcac2cdb0ca5fc2638e80393ef42b0427bd",
+      "ledger": 6385442,
+      "refused": "HotKeyNotAllowed",
+      "link": "https://stellar.expert/explorer/testnet/tx/5056d21105e01df65fac0fe81d98fbcac2cdb0ca5fc2638e80393ef42b0427bd"
+    },
+    {
+      "step": "Make myself the owner",
+      "by": "thief",
+      "hash": "3ec9ba459bed246c3790347c8fa16c2fa48c385a83be6b443df9dce53e21a7a3",
+      "ledger": 6385443,
+      "refused": "HotKeyNotAllowed",
+      "link": "https://stellar.expert/explorer/testnet/tx/3ec9ba459bed246c3790347c8fa16c2fa48c385a83be6b443df9dce53e21a7a3"
+    },
+    {
+      "step": "Allow myself to collect the money later",
+      "by": "thief",
+      "hash": "73f980a5def61f57f21bf804f4c540ca348ee1dbdd520589ae833ec1be0ac573",
+      "ledger": 6385444,
+      "refused": "HotKeyNotAllowed",
+      "link": "https://stellar.expert/explorer/testnet/tx/73f980a5def61f57f21bf804f4c540ca348ee1dbdd520589ae833ec1be0ac573"
+    },
+    {
+      "step": "Fake the owner's signature and take 50 XLM",
+      "by": "thief",
+      "hash": "bcdf44368b58c4a81974b7d9463acbc061f95ace12a92b4ce3694fcbf83310fd",
+      "ledger": 6385445,
+      "refused": "BadSignature",
+      "link": "https://stellar.expert/explorer/testnet/tx/bcdf44368b58c4a81974b7d9463acbc061f95ace12a92b4ce3694fcbf83310fd"
+    },
+    {
+      "step": "owner replaces the everyday key (ML-DSA signature)",
+      "by": "owner",
+      "hash": "6622d3aef23d599b5bb3ca83d543e7f5286038d324edd4f0e8eaba3eaaca213d",
+      "ledger": 6385446,
+      "cpuInstructions": 3914179,
+      "txBytes": 3944,
+      "feeCharged": 70292,
+      "link": "https://stellar.expert/explorer/testnet/tx/6622d3aef23d599b5bb3ca83d543e7f5286038d324edd4f0e8eaba3eaaca213d"
+    },
+    {
+      "step": "take 1 XLM with the stolen key",
+      "by": "thief",
+      "hash": "391062346e02784e0a6372e825b4f1e9d3a61110d6409bff1cddac8df216763d",
+      "ledger": 6385447,
+      "refused": "BadSignature",
+      "link": "https://stellar.expert/explorer/testnet/tx/391062346e02784e0a6372e825b4f1e9d3a61110d6409bff1cddac8df216763d"
+    },
+    {
+      "step": "owner pays 20 XLM, no limit (ML-DSA signature)",
+      "by": "owner",
+      "hash": "883f406e1e43203d3c4fa9b8dc379d28c4cd1ef3f8f32f55a9cc7ef1ddbf48ba",
+      "ledger": 6385448,
       "cpuInstructions": 3626690,
       "txBytes": 4264,
-      "feeCharged": 17727,
-      "link": "https://stellar.expert/explorer/testnet/tx/5e901c1a32e215b8ebd0c60fcd7cf644d22002ce0ebb509c21f5117e301fae84"
+      "feeCharged": 72395,
+      "link": "https://stellar.expert/explorer/testnet/tx/883f406e1e43203d3c4fa9b8dc379d28c4cd1ef3f8f32f55a9cc7ef1ddbf48ba"
     },
     {
-      "step": "transfer 3 XLM (hot key)",
-      "hash": "e7efb8b7b68c76bc68d616f0814b128fee9511bc0fed68718d6400d5bacfed33",
-      "ledger": 6349106,
-      "result": null,
-      "cpuInstructions": 1872712,
-      "txBytes": 1240,
-      "feeCharged": 156885,
-      "link": "https://stellar.expert/explorer/testnet/tx/e7efb8b7b68c76bc68d616f0814b128fee9511bc0fed68718d6400d5bacfed33"
-    },
-    {
-      "step": "transfer 3 XLM more (hot key, 6 > 5)",
-      "refused": "DailyLimitExceeded",
-      "detail": "HostError: Error(Auth, InvalidAction)"
-    },
-    {
-      "step": "set_daily_limit via hot key",
-      "refused": "HotKeyNotAllowed",
-      "detail": "HostError: Error(Auth, InvalidAction)"
-    },
-    {
-      "step": "set_hot_key via hot key",
-      "refused": "HotKeyNotAllowed",
-      "detail": "HostError: Error(Auth, InvalidAction)"
-    },
-    {
-      "step": "rotate_pq_key (old ML-DSA key)",
-      "hash": "e3abd365c7ba17c09270d6f526ac4e8b7127406007b298247ca741d6c92322d5",
-      "ledger": 6349107,
-      "result": null,
+      "step": "owner replaces the owner key too",
+      "by": "owner",
+      "hash": "aac565061d2d4859adbdb2829b4e9f7d15c144006815bc8ec6c4a9cbfa5f6bb0",
+      "ledger": 6385449,
       "cpuInstructions": 7240400,
       "txBytes": 14432,
-      "feeCharged": 39434,
-      "link": "https://stellar.expert/explorer/testnet/tx/e3abd365c7ba17c09270d6f526ac4e8b7127406007b298247ca741d6c92322d5"
+      "feeCharged": 94102,
+      "link": "https://stellar.expert/explorer/testnet/tx/aac565061d2d4859adbdb2829b4e9f7d15c144006815bc8ec6c4a9cbfa5f6bb0"
     },
     {
-      "step": "transfer with the retired key",
+      "step": "take 1 XLM with the old owner key",
+      "by": "thief",
+      "hash": "f75d97925efb4b89780e93ff1e38f35b0a4aad93c196841a4e856405899ad472",
+      "ledger": 6385450,
       "refused": "BadSignature",
-      "detail": "HostError: Error(Auth, InvalidAction)"
-    },
-    {
-      "step": "transfer 1 XLM (new ML-DSA key)",
-      "hash": "2983af42f3ee9938df163a10a013270eb3a7dc8422ac6e18e55c73f80e97a1f5",
-      "ledger": 6349108,
-      "result": null,
-      "cpuInstructions": 3626690,
-      "txBytes": 4264,
-      "feeCharged": 17727,
-      "link": "https://stellar.expert/explorer/testnet/tx/2983af42f3ee9938df163a10a013270eb3a7dc8422ac6e18e55c73f80e97a1f5"
+      "link": "https://stellar.expert/explorer/testnet/tx/f75d97925efb4b89780e93ff1e38f35b0a4aad93c196841a4e856405899ad472"
     }
   ],
-  "account": "CD5NUD25C4JLPRP5KN5M7GP25BG2W5MTZGWJQMZQZ3L72QYY5RWDQCHB",
-  "accountLink": "https://stellar.expert/explorer/testnet/contract/CD5NUD25C4JLPRP5KN5M7GP25BG2W5MTZGWJQMZQZ3L72QYY5RWDQCHB",
-  "spentToday": "30000000",
-  "finishedAt": "2026-12-20T12:19:57.492Z"
+  "account": "CDVV6R3ARAK4D6HLP55MCA4HMM3VKRBEKNTFOZGDLXWAEWR5L7XCEELJ",
+  "accountLink": "https://stellar.expert/explorer/testnet/contract/CDVV6R3ARAK4D6HLP55MCA4HMM3VKRBEKNTFOZGDLXWAEWR5L7XCEELJ",
+  "stolenXlm": 5,
+  "finishedAt": "2026-12-22T14:48:29.180Z"
 }
