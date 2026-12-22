@@ -15,9 +15,10 @@ Everything here runs on the Stellar test network with test coins, and nobody has
 ## The problem
 
 On a normal Stellar account, one leaked private key is the whole account. Keys leak through phishing pages, stolen
-laptops and server logs. We looked at 1,000 accounts that sent a payment on Stellar mainnet between 14:36 and 14:50
-UTC on 22 December 2026. 865 of them still existed a moment later, and **860 of those 865 can be emptied with one key**
-(`node tools/one-key-share.mjs`, read-only).
+laptops and server logs. We took the last 1,000 accounts that sent a payment on Stellar mainnet before 14:51
+UTC on 22 December 2026 (up to ledger 66131930). 860 of them were still open when we looked later that day. **In 855 of those 860, one key
+alone can send the money**, everything except the small minimum balance that each account must keep. The rule and the count are in
+[one-key-share.mjs](tools/one-key-share.mjs): `node tools/one-key-share.mjs 1000 66131930` repeats it, and it only reads.
 
 There is also a slower reason. A `G…` address *is* an Ed25519 public key, and a large enough quantum computer could work
 out the private key from it. No computer can do that today. When one can, every such account is in the same position as
@@ -62,7 +63,7 @@ when the test network cannot make a new one, you get one of 40 that we made on 2
 |---|---|
 | Working product (30) | [The page](https://vladimirradev.github.io/stolen-key/), or `npm run demo`: 24 real testnet transactions, 12 of them refused, [all listed here](#what-we-tried) |
 | Innovation (25) | [What is new](#what-is-new-here): the account publishes its own key and asks you to rob it |
-| Market fit (25) | [860 of 865 active mainnet accounts](#the-problem) can be emptied with one key; [who would use this first](#the-way-to-production) |
+| Market fit (25) | [In 855 of 860 paying mainnet accounts](#the-problem), one key alone can send the money; [who would use this first](#the-way-to-production) |
 | Code quality (20) | [33 contract tests](contracts/account/src/test.rs), 9 of them a thief with real signatures; [21 client tests](js/test); [CI](.github/workflows/ci.yml) rebuilds the contract and checks that it is byte for byte the file we uploaded to the network |
 
 ## What we tried
