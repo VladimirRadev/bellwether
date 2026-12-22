@@ -535,14 +535,15 @@ mod thief_contract {
 }
 use thief_contract::{Thief, ThiefClient};
 
-/// One authorization entry signed with the everyday key, exactly as a wallet makes it.
-fn hot_entry(
+/// One authorization entry of the account, signed by `sign`, exactly as a wallet makes it.
+fn entry(
     s: &Setup,
     nonce: i64,
     contract: &Address,
     fn_name: &str,
     args: Vec<Val>,
     subs: std::vec::Vec<x::SorobanAuthorizedInvocation>,
+    sign: fn(&Env, &Keys, &BytesN<32>) -> Signature,
 ) -> x::SorobanAuthorizationEntry {
     let invocation = invocation(contract, fn_name, args, subs);
     let expires = s.env.ledger().sequence() + 100;
@@ -557,7 +558,7 @@ fn hot_entry(
         .env
         .crypto()
         .sha256(&soroban_sdk::Bytes::from_slice(&s.env, &bytes));
-    let sig: Val = hot_sign(&s.env, &s.keys, &hash.to_bytes()).into_val(&s.env);
+    let sig: Val = sign(&s.env, &s.keys, &hash.to_bytes()).into_val(&s.env);
     x::SorobanAuthorizationEntry {
         credentials: x::SorobanCredentials::Address(x::SorobanAddressCredentials {
             address: (&s.account).into(),
@@ -567,6 +568,17 @@ fn hot_entry(
         }),
         root_invocation: invocation,
     }
+}
+
+fn hot_entry(
+    s: &Setup,
+    nonce: i64,
+    contract: &Address,
+    fn_name: &str,
+    args: Vec<Val>,
+    subs: std::vec::Vec<x::SorobanAuthorizedInvocation>,
+) -> x::SorobanAuthorizationEntry {
+    entry(s, nonce, contract, fn_name, args, subs, hot_sign)
 }
 
 fn invocation(
@@ -754,4 +766,31 @@ fn thief_cannot_change_the_account_with_a_real_signature() {
     assert_eq!(c.daily_limit(&s.token), 5);
     assert_eq!(c.hot_key(), Some(hot_pub(&s.env, &s.keys)));
     assert_eq!(c.pq_key(), pq_pub(&s.env, &s.keys));
+}
+
+/// A known weakness, documented in the README: nonces belong to the account, not to the key. A thief
+/// who sees the owner's transaction before it is applied can spend its nonce with a tiny payment.
+#[test]
+fn thief_can_delay_the_owner_by_using_the_same_nonce_first() {
+    let (s, thief) = robbery();
+    let c = BellwetherAccountClient::new(&s.env, &s.account);
+    let owner_removes_key = |nonce| {
+        let args: Vec<Val> = (None::<BytesN<32>>,).into_val(&s.env);
+        let e = entry(
+            &s,
+            nonce,
+            &s.account,
+            "set_hot_key",
+            args,
+            std::vec![],
+            pq_sign,
+        );
+        c.set_auths(&[e]).try_set_hot_key(&None).is_ok()
+    };
+    assert!(thief_takes(&s, &thief, 1, 1));
+    assert!(!owner_removes_key(1));
+    // The owner sends the same order again with another nonce, and the stolen key is dead.
+    assert!(owner_removes_key(2));
+    assert!(!thief_takes(&s, &thief, 1, 3));
+    assert_eq!(stolen(&s, &thief), 1);
 }
