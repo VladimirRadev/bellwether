@@ -7,7 +7,7 @@ Stolen Key is a Soroban smart account that survives a stolen everyday key. The o
 ```sh
 npm ci --ignore-scripts && npm test && npm run demo   # Node 22.12+ only
 cargo test && npm run build:contract                  # Rust with wasm32v1-none, Stellar CLI 30
-npm start                                             # the page on http://127.0.0.1:8787
+npm start                                             # builds the page and prints its local address
 ```
 
 `npm run demo` uses Stellar testnet and its faucet only. It makes a new account, runs every attack, stops at the first

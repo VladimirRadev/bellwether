@@ -50,7 +50,7 @@ The validators enforce this inside the account contract. It does not depend on o
   git clone https://github.com/VladimirRadev/stolen-key && cd stolen-key
   npm ci --ignore-scripts && npm run demo
   ```
-- **The page on your computer:** `npm ci --ignore-scripts && npm start`, then open http://127.0.0.1:8787.
+- **The page on your computer:** `npm ci --ignore-scripts && npm start`, then open the address it prints.
 
 The page always says which account you get. **Fresh account:** made for you; nobody else has used it. **Prepared account:**
 when the test network cannot make a new one, you get one of 40 that we made on 22 December 2026 and that other visitors use too.
@@ -63,7 +63,7 @@ when the test network cannot make a new one, you get one of 40 that we made on 2
 | Working product (30) | [The page](https://vladimirradev.github.io/stolen-key/), or `npm run demo`: 24 real testnet transactions, 12 of them refused, [all listed here](#what-we-tried) |
 | Innovation (25) | [What is new](#what-is-new-here): the account publishes its own key and asks you to rob it |
 | Market fit (25) | [860 of 865 active mainnet accounts](#the-problem) can be emptied with one key; [who would use this first](#the-way-to-production) |
-| Code quality (20) | [33 contract tests](contracts/account/src/test.rs), 9 of them a thief with real signatures; [19 client tests](js/test); [CI](.github/workflows/ci.yml) rebuilds the contract and checks that it is byte for byte the file we uploaded to the network |
+| Code quality (20) | [33 contract tests](contracts/account/src/test.rs), 9 of them a thief with real signatures; [21 client tests](js/test); [CI](.github/workflows/ci.yml) rebuilds the contract and checks that it is byte for byte the file we uploaded to the network |
 
 ## What we tried
 
@@ -192,7 +192,7 @@ Nothing in the flow is mocked. The coins come from the test network's public fau
 ## Tests and layout
 
 ```sh
-npm test                 # 19 client tests
+npm test                 # 21 client tests
 cargo test               # 33 contract tests
 npm run build:contract   # needs Stellar CLI 30; also checks that the build equals the shipped wasm
 ```

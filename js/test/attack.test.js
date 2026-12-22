@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Address, Keypair, Networks, StrKey, hash, xdr } from '@stellar/stellar-sdk';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
-import { CONTEXT, Client, Refused, addr, bytes, i128, pqKeygen } from '../account.js';
+import { CONTEXT, Client, Refused, addr, bytes, i128, pqKeygen, retry } from '../account.js';
 import { openBest, openPrepared } from '../open.js';
 import { ATTACKS, replaceKey, stroops, take } from '../story.js';
 
@@ -197,4 +197,30 @@ test('the wasm the page ships is the one named in the README', async () => {
   const wasm = await readFile(new URL('../../contracts/account/bellwether_account.wasm', import.meta.url));
   const readme = await readFile(new URL('../../README.md', import.meta.url), 'utf8');
   assert.ok(readme.includes(Buffer.from(hash(wasm)).toString('hex')));
+});
+
+test('a busy server is asked again, a clear answer is not', async () => {
+  const failing = (times, message) => {
+    const calls = { n: 0 };
+    return [calls, async () => { calls.n++; if (calls.n <= times) throw new Error(message); return 'ok'; }];
+  };
+  const [busy, askBusy] = failing(2, 'preflight queue full; retry later');
+  assert.equal(await retry(askBusy, 1), 'ok');
+  assert.equal(busy.n, 3);
+  const [down, askDown] = failing(99, 'fetch failed');
+  await assert.rejects(retry(askDown, 1), /fetch failed/);
+  assert.equal(down.n, 4);
+  const [gone, askGone] = failing(99, 'Account not found: GABC');
+  await assert.rejects(retry(askGone, 1), /not found/);
+  assert.equal(gone.n, 1);
+});
+
+test('a transaction is sent again while the network is busy, and only once more if it already arrived', async () => {
+  const { c } = network({ status: 'SUCCESS' });
+  const answers = ['TRY_AGAIN_LATER', 'DUPLICATE'];
+  const hashes = [];
+  c.server.sendTransaction = async (tx) => { hashes.push(Buffer.from(tx.hash()).toString('hex')); return { status: answers.shift(), hash: 'ab' }; };
+  assert.equal((await take(session(c), 5n)).refused, undefined);
+  assert.equal(hashes.length, 2);
+  assert.equal(hashes[0], hashes[1]);
 });

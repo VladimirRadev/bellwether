@@ -90,6 +90,23 @@ export class Refused extends Error {
   }
 }
 
+/** Ask again (after 1, 2 and 4 s) when a server is busy or unreachable. Only for calls that are safe to repeat. */
+export async function retry(call, wait = 1000) {
+  for (let n = 0; ; n++) {
+    try {
+      return await call();
+    } catch (e) {
+      if (n === 3 || !/busy|queue full|retry later|fetch|network|timeout|\b(429|50\d)\b/i.test(e.message)) throw e;
+      await new Promise((done) => setTimeout(done, wait * 2 ** n));
+    }
+  }
+}
+
+// Every method used here may be repeated: reads, and sending the same signed transaction again.
+const patient = (server) => new Proxy(server, {
+  get: (target, name) => (typeof target[name] === 'function' ? (...args) => retry(() => target[name](...args)) : target[name]),
+});
+
 const isAddressCreds = (entry) => entry.credentials.type !== 'sorobanCredentialsSourceAccount';
 
 // The RPC server proposes the auth entries, so it is not trusted: sign an entry only when it
@@ -106,7 +123,7 @@ function assertEntryMatches(entry, func) {
 export class Client {
   /** @param {{rpcUrl:string, passphrase:string, source:Keypair}} opts source pays fees */
   constructor({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.passphrase, source }) {
-    this.server = new rpc.Server(rpcUrl);
+    this.server = patient(new rpc.Server(rpcUrl));
     this.passphrase = passphrase;
     this.source = source;
   }
@@ -130,9 +147,12 @@ export class Client {
 
   async #submit(tx) {
     tx.sign(this.source);
-    const sent = await this.server.sendTransaction(tx);
+    const sent = await retry(async () => {
+      const r = await this.server.sendTransaction(tx);
+      if (r.status === 'TRY_AGAIN_LATER') throw new Error('the network is busy, try again');
+      return r;
+    });
     if (sent.status === 'ERROR') throw new Refused(JSON.stringify(sent.errorResult));
-    if (sent.status !== 'PENDING') throw new Error(`the network is busy (${sent.status}), try again`);
     return { hash: sent.hash, done: await this.server.pollTransaction(sent.hash, { attempts: 30 }) };
   }
 
@@ -245,9 +265,9 @@ export class Client {
   }
 }
 
-export async function friendbot(publicKey, url = TESTNET.friendbot) {
+export const friendbot = (publicKey, url = TESTNET.friendbot) => retry(async () => {
   const r = await fetch(`${url}?addr=${encodeURIComponent(publicKey)}`, { signal: AbortSignal.timeout(20_000) });
   if (!r.ok && r.status !== 400) throw new Error(`friendbot ${r.status}`); // 400 = already funded
-}
+});
 
 export { Keypair };
