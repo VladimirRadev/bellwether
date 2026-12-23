@@ -1,7 +1,7 @@
 {
-  "name": "bellwether",
+  "name": "stolen-key",
   "version": "0.1.0",
-  "description": "Post-quantum (ML-DSA-65) smart account for Stellar",
+  "description": "A Stellar smart account that survives a stolen key",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -9,10 +9,11 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build:contract": "stellar contract build",
     "demo": "node js/cli.js demo",
     "test": "node --test js/test/*.test.js",
-    "build:web": "esbuild web/app.js --bundle --format=esm --minify --outfile=web/dist/app.js && cp web/index.html web/dist/ && cp target/wasm32v1-none/release/bellwether_account.wasm web/dist/"
+    "build:web": "node tools/build-web.mjs",
+    "start": "node tools/build-web.mjs --serve",
+    "build:contract": "stellar contract build && cmp target/wasm32v1-none/release/bellwether_account.wasm contracts/account/bellwether_account.wasm"
   },
   "dependencies": {
     "@noble/post-quantum": "0.8.0",
@@ -20,5 +21,8 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2"
+  },
+  "bin": {
+    "stolen-key": "js/cli.js"
   }
 }

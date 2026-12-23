@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { Account, Address, Keypair, Networks, Operation, StrKey, authorizeEntry, hash, xdr } from '@stellar/stellar-sdk';
-import { CONTEXT, Client, Refused, hotSigner, pqKeygen, pqSigner, i128, addr } from '../bellwether.js';
+import { CONTEXT, Client, Refused, hotSigner, pqKeygen, pqSigner, i128, addr } from '../account.js';
 
 const account = StrKey.encodeContract(new Uint8Array(32).fill(9));
 const token = StrKey.encodeContract(new Uint8Array(32).fill(3));

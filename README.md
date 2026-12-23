@@ -1,173 +1,217 @@
-# Bellwether
+# Stolen Key
 
-**A post-quantum smart account for Stellar.** The owner key is ML-DSA-65 (NIST FIPS 204), and every
-signature is checked on-chain by the `ml_dsa_65_verify` host function that Protocol 30 "Bell"
-(CAP-87) added in November 2026. An optional Ed25519 hot key covers small daily payments, and the
-contract caps what it can ever spend.
+**Here is the private key. Take the money.**
 
-[**Try it in your browser**](https://vladimirradev.github.io/bellwether/): it creates the keys in
-your tab, deploys a fresh account on testnet and runs every rule below. It takes about one minute.
-Each step links to its transaction.
+[**Open the page**](https://vladimirradev.github.io/stolen-key/): it makes a Stellar test account with
+100 XLM for you and shows you its everyday private key. Press "Take 5" and the money is yours. Press "Take
+everything" and the network refuses. No wallet, no install, no sign-up.
 
-Built for Stellar Hacks: Full Orbit (December 2026). Testnet only. MIT licence.
+![The page after a try to take everything: the key in large type, 95 XLM in the account, 5 taken, refused by the network](docs/refused.png)
 
-## For judges: 60 seconds
-
-| Criterion | Where to look |
-|---|---|
-| Working product | [Live page](https://vladimirradev.github.io/bellwether/) or `npm run demo`: 8 testnet transactions and 4 refusals, all listed in the [testnet evidence](#testnet-evidence) table |
-| Innovation | One of the first Soroban accounts to use the Protocol 30 ML-DSA host function. It is a real `__check_auth` account, so **any** contract's `require_auth` accepts it unchanged |
-| Market fit | Every `G…` address *is* its Ed25519 public key, so every Stellar balance is exposed to a future quantum computer. Bellwether gives treasuries and long-term holders a place to move funds to now |
-| Code quality | 24 Rust tests (rejection paths included), 7 JS tests, one ML-DSA test vector shared by Rust and JS, clippy `-D warnings`, CI on every pull request and on `main` |
+**The honest part, first:** the limit is 5 XLM *per day*. A thief who keeps the key can come back tomorrow, until
+the owner replaces the key. The owner does that in one transaction, with a different, post-quantum key.
+Everything here runs on the Stellar test network with test coins, and nobody has audited it.
 
 ## The problem
 
-A Stellar account address (`G…`) is the Ed25519 public key itself. A large enough quantum computer
-can work out an Ed25519 private key from its public key (Shor's algorithm). On that day every
-classic account can be drained, and the attacker does not need any earlier transaction from the
-victim. Waiting for the network to migrate is a risk for funds that must stay safe for years:
-treasuries, foundations, custodians and savings.
+On a normal Stellar account, one leaked private key is the whole account. Keys leak through phishing pages, stolen
+laptops and server logs. We took the last 1,000 accounts that sent a payment on Stellar mainnet before 14:51
+UTC on 22 December 2026 (up to ledger 66131930). 860 of them were still open when we looked later that day. **In 855 of those 860, one key
+alone can send the money**, everything except the small minimum balance that each account must keep. The rule and the count are in
+[one-key-share.mjs](tools/one-key-share.mjs): `node tools/one-key-share.mjs 1000 66131930` repeats it, and it only reads.
 
-## What Bellwether does
+There is also a slower reason. A `G…` address *is* an Ed25519 public key, and a large enough quantum computer could work
+out the private key from it. No computer can do that today. When one can, every such account is in the same position as
+the one on our page: the thief simply has the key.
 
-The account is a Soroban contract. Whenever anything calls `require_auth()` on its address, the
-host runs the account's `__check_auth`. It accepts two kinds of signature over the 32-byte Soroban
-authorization payload:
+So the useful question is not only "how do I hide the key?" but "what happens on the day somebody has it?"
 
-| Signature | Key | What it may authorize |
+## What Stolen Key does
+
+It is a smart account with two keys:
+
+| | Everyday key | Owner key |
 |---|---|---|
-| `Pq(BytesN<3309>)` | ML-DSA-65 owner key (public key 1952 B) | Everything: payments, any contract call, limits, hot-key changes, key rotation |
-| `Hot(BytesN<64>)` | Ed25519 hot key (optional) | Only `transfer(from = this account, to, amount > 0)` on a token the owner gave a daily limit, while today's total (UTC day of the ledger time) stays within that limit. Every transfer in one authorization counts |
+| Type | Ed25519, the kind every Stellar wallet uses | ML-DSA-65 (NIST FIPS 204), post-quantum |
+| May do | Send a token the owner allowed, up to a daily limit | Everything: any payment, any contract call, limits, both keys |
+| If it is stolen | The thief gets the daily limit until the owner replaces it | The account is lost, so keep it offline; daily payments do not need it |
 
-The hot key can never call the account's own functions, `approve`, `burn`, or anything that is not
-a `transfer`. If a quantum attacker breaks the hot key, the most they can take is the daily limit
-per token for each UTC day until the owner removes the key with a post-quantum signature (twice
-the limit across 00:00 UTC). With no hot key set, the
-account has no Ed25519 exposure at all.
+The validators enforce this inside the account contract. It does not depend on our page or our server; there is no server.
 
-Owner functions (each needs the account's own authorization, which only `Pq` can give):
+## Try it
 
-- `rotate_pq_key(new_key, proof)`: replace the ML-DSA-65 owner key. `proof` is the new key's
-  signature over the account address, checked on-chain, so a mistyped key cannot lock the account.
-  The old key stops working at once.
-- `set_hot_key(Some(key) | None)`: add, replace or remove the hot key.
-- `set_daily_limit(token, amount)`: set the hot key's daily allowance for one token (0 removes it).
+- **In the browser:** [the page](https://vladimirradev.github.io/stolen-key/). Your account is ready in about 20 seconds.
+- **From your terminal** (Node 22.12 or newer), with the key and the account that the page shows you. The
+  first start takes about a minute, because it downloads the Stellar SDK:
+  ```sh
+  npx --yes github:VladimirRadev/stolen-key steal <private key> <account> 20
+  ```
+- **The whole story in one command**, on a new account, about 2 minutes. It needs only Node:
+  ```sh
+  git clone https://github.com/VladimirRadev/stolen-key && cd stolen-key
+  npm ci --ignore-scripts && npm run demo
+  ```
+- **The page on your computer:** `npm ci --ignore-scripts && npm start`, then open the address it prints.
 
-Views: `pq_key`, `hot_key`, `daily_limit(token)`, `spent_today(token)`. Events: `PqKeyRotated`,
-`HotKeySet`, `DailyLimitSet`, `HotSpend`.
+The page always says which account you get. **Fresh account:** made for you; nobody else has used it. **Prepared account:**
+when the test network cannot make a new one, you get one of 40 that we made on 22 December 2026 and that other visitors use too.
+**Recorded run:** when neither works, you see our recorded run with links.
 
-Signatures use the FIPS 204 context string `bellwether/v1`. It keeps a Bellwether signature from
-being valid for any other system that uses the same ML-DSA key.
+## For judges
 
-## How to run
+| Criterion | Where to look |
+|---|---|
+| Working product (30) | [The page](https://vladimirradev.github.io/stolen-key/), or `npm run demo`: 24 real testnet transactions, 12 of them refused, [all listed here](#what-we-tried) |
+| Innovation (25) | [What is new](#what-is-new-here): the account publishes its own key and asks you to rob it |
+| Market fit (25) | [In 855 of 860 paying mainnet accounts](#the-problem), one key alone can send the money; [who would use this first](#the-way-to-production) |
+| Code quality (20) | [33 contract tests](contracts/account/src/test.rs), 9 of them a thief with real signatures; [21 client tests](js/test); [CI](.github/workflows/ci.yml) rebuilds the contract and checks that it is byte for byte the file we uploaded to the network |
 
-You need Node 22.12 or newer, Rust with the `wasm32v1-none` target, and Stellar CLI 30 or newer
-(soroban-sdk 30 refuses to build a contract without it).
+## What we tried
 
-```sh
-npm ci --ignore-scripts
-npm run build:contract   # stellar contract build
-npm run demo             # testnet, friendbot funds, ~1 minute; writes evidence/testnet-run.json
-```
+One run on 22 December 2026 against [this account](https://stellar.expert/explorer/testnet/contract/CDVV6R3ARAK4D6HLP55MCA4HMM3VKRBEKNTFOZGDLXWAEWR5L7XCEELJ), with the everyday key in the
+thief's hands. Each refusal is a **failed transaction on the ledger**, not a warning from our page. The explorer shows
+"Failed"; the reason in the table comes from the error report the network returns with the transaction.
 
-Tests:
+| What the thief did | What the network said | Proof |
+|---|---|---|
+| Take everything (100 XLM) | **Refused:** `DailyLimitExceeded` | [0b68c18225…](https://stellar.expert/explorer/testnet/tx/0b68c1822514144a6a92e0840a267dfa5b899b334de995c695ad08f1882da31d) |
+| Take 1 XLM | Allowed | [d3c9a9690c…](https://stellar.expert/explorer/testnet/tx/d3c9a9690c13ea42a11bd2d3c97112ab321e3df27c5f295c6058ebdd31eefe34) |
+| Send the same signed payment again | **Refused:** `SignatureUsed` | [dd72010d73…](https://stellar.expert/explorer/testnet/tx/dd72010d7339f6e240a886ba99f0b32ee879bc1ac4938e055fde9dd50c48f8eb) |
+| Take 1 XLM more (2 of 5 today) | Allowed | [dc558a0f25…](https://stellar.expert/explorer/testnet/tx/dc558a0f251f65e5b0d567140db84d518fa80d40f8c12d05e7dabc17a50aad41) |
+| Take 1 XLM more (3 of 5 today) | Allowed | [7255370806…](https://stellar.expert/explorer/testnet/tx/7255370806e6000ec268dc59cb14051da97c6be595b85ce834be9068efe76355) |
+| Take 1 XLM more (4 of 5 today) | Allowed | [6ce4efde08…](https://stellar.expert/explorer/testnet/tx/6ce4efde08b380b037f3a7c74a5c617ca118e0f353fe47c1daeba2fe82f77bf2) |
+| Take 1 XLM more (5 of 5 today) | Allowed | [10353d6c3b…](https://stellar.expert/explorer/testnet/tx/10353d6c3b867defcba7ef33d10cb07120cab0b0576440e5af89eefabf0add80) |
+| Take 1 XLM more (6 of 5) | **Refused:** `DailyLimitExceeded` | [68ec46da21…](https://stellar.expert/explorer/testnet/tx/68ec46da212e716b5d9d04fcf6e68f97f564e6867fc079bbde960dc8353eac8c) |
+| Take the smallest amount there is (0.0000001 XLM) | **Refused:** `DailyLimitExceeded` | [dcd465d56e…](https://stellar.expert/explorer/testnet/tx/dcd465d56ec7ba560b5b206cb1059558ea70dd18cb69fb718043060012a33160) |
+| Send away another token the account holds (1 GOLD) | **Refused:** `HotKeyNotAllowed` | [b526cdb581…](https://stellar.expert/explorer/testnet/tx/b526cdb58126e9c46555466ff05ec9afab2129e16c82b037dbd9f71430eae871) |
+| Raise the daily limit to 1,000 XLM | **Refused:** `HotKeyNotAllowed` | [b5e1f0cc3d…](https://stellar.expert/explorer/testnet/tx/b5e1f0cc3de8afd675c1f0eb6249d398b7bf0602e5f419d6c2b19e50c14407df) |
+| Put my own everyday key in | **Refused:** `HotKeyNotAllowed` | [5056d21105…](https://stellar.expert/explorer/testnet/tx/5056d21105e01df65fac0fe81d98fbcac2cdb0ca5fc2638e80393ef42b0427bd) |
+| Make myself the owner | **Refused:** `HotKeyNotAllowed` | [3ec9ba459b…](https://stellar.expert/explorer/testnet/tx/3ec9ba459bed246c3790347c8fa16c2fa48c385a83be6b443df9dce53e21a7a3) |
+| Allow myself to collect the money later | **Refused:** `HotKeyNotAllowed` | [73f980a5de…](https://stellar.expert/explorer/testnet/tx/73f980a5def61f57f21bf804f4c540ca348ee1dbdd520589ae833ec1be0ac573) |
+| Fake the owner's signature and take 50 XLM | **Refused:** `BadSignature` | [bcdf44368b…](https://stellar.expert/explorer/testnet/tx/bcdf44368b58c4a81974b7d9463acbc061f95ace12a92b4ce3694fcbf83310fd) |
+| Take 1 XLM with the stolen key | **Refused:** `BadSignature` | [391062346e…](https://stellar.expert/explorer/testnet/tx/391062346e02784e0a6372e825b4f1e9d3a61110d6409bff1cddac8df216763d) |
+| Take 1 XLM with the old owner key | **Refused:** `BadSignature` | [f75d97925e…](https://stellar.expert/explorer/testnet/tx/f75d97925efb4b89780e93ff1e38f35b0a4aad93c196841a4e856405899ad472) |
 
-```sh
-cargo test               # 24 contract tests
-npm test                 # 7 client tests
-```
+`DailyLimitExceeded` = over the daily limit. `HotKeyNotAllowed` = this key may only send a token the owner allowed.
+`BadSignature` = the signature does not belong to the account. `SignatureUsed` = each signature works once.
 
-Browser page, served locally: `npm run build:web`, then serve `web/dist/` with any static server.
+The thief got **5 of 100 XLM**. The owner's side of the same run:
 
-Use it from your own code (`js/bellwether.js`, works in Node and the browser):
-
-```js
-import { Client, Keypair, pqKeygen, pqSigner, addr, i128, xlmContract, TESTNET } from './js/bellwether.js';
-
-const owner = pqKeygen();                                       // ML-DSA-65, keep owner.seed safe
-const client = new Client({ source: feePayerKeypair });         // pays fees only, cannot move funds
-const { contractId } = await client.deploy(wasm, owner.publicKey);
-await client.call(xlmContract(TESTNET.passphrase), 'transfer',
-  [addr(contractId), addr(to), i128(10_000_000n)], pqSigner(owner.secretKey));
-```
-
-`Client.send` simulates the call, checks that every authorization entry the RPC server returned
-covers exactly this call and nothing nested under it (the server is not trusted), signs those entries
-with the chosen signer, simulates again so the resource numbers include the cost of `__check_auth`, then signs the
-envelope with the fee payer and submits it.
-
-## Testnet evidence
-
-Account [`CD5NUD25C4JLPRP5KN5M7GP25BG2W5MTZGWJQMZQZ3L72QYY5RWDQCHB`](https://stellar.expert/explorer/testnet/contract/CD5NUD25C4JLPRP5KN5M7GP25BG2W5MTZGWJQMZQZ3L72QYY5RWDQCHB),
-run of 20 Dec 2026 (`evidence/testnet-run.json`). Every run of `npm run demo` or the web page
-deploys a new account, so your run will show new hashes.
-
-| Step | Transaction | CPU instructions | Fee (stroops) |
+| What the owner did | Proof | CPU instructions | Fee |
 |---|---|---:|---:|
-| upload wasm | [b61ec4b249…](https://stellar.expert/explorer/testnet/tx/b61ec4b249df3c72d4104b80bd5daf9039851a6ec216592dd9de78c32ba61678) | 9,730,311 | 52,890,168 |
-| create account (constructor stores both keys) | [626ce69255…](https://stellar.expert/explorer/testnet/tx/626ce69255379e33042efae0ce28dcce4d24edf7f120e206c4d52f32626cd83b) | 1,117,706 | 1,595,325 |
-| fund 100 XLM | [e341beb3bf…](https://stellar.expert/explorer/testnet/tx/e341beb3bf9ff5424ff615d281f587b08dad2f89af88f8faef08b688208c47df) | 245,621 | 708,885 |
-| set_daily_limit 5 XLM (ML-DSA) | [843265021e…](https://stellar.expert/explorer/testnet/tx/843265021e19ad8b568576bb228da06a08fea32608cbcfec0bf2fd8bd01e901c) | 3,939,808 | 121,721 |
-| transfer 10 XLM (ML-DSA) | [5e901c1a32…](https://stellar.expert/explorer/testnet/tx/5e901c1a32e215b8ebd0c60fcd7cf644d22002ce0ebb509c21f5117e301fae84) | 3,626,690 | 17,727 |
-| transfer 3 XLM (hot key) | [e7efb8b7b6…](https://stellar.expert/explorer/testnet/tx/e7efb8b7b68c76bc68d616f0814b128fee9511bc0fed68718d6400d5bacfed33) | 1,872,712 | 156,885 |
-| transfer 3 XLM more (hot key, 6 > 5) | refused: `DailyLimitExceeded` | | |
-| set_daily_limit via hot key | refused: `HotKeyNotAllowed` | | |
-| set_hot_key via hot key | refused: `HotKeyNotAllowed` | | |
-| rotate_pq_key (old ML-DSA key) | [e3abd365c7…](https://stellar.expert/explorer/testnet/tx/e3abd365c7ba17c09270d6f526ac4e8b7127406007b298247ca741d6c92322d5) | 7,240,400 | 39,434 |
-| transfer with the retired key | refused: `BadSignature` | | |
-| transfer 1 XLM (new ML-DSA key) | [2983af42f3…](https://stellar.expert/explorer/testnet/tx/2983af42f3ee9938df163a10a013270eb3a7dc8422ac6e18e55c73f80e97a1f5) | 3,626,690 | 17,727 |
+| Created the account with both keys | [4ed45f1d8f…](https://stellar.expert/explorer/testnet/tx/4ed45f1d8f721d475fd5b2c19d2064f315aa63b2851e7a12ff5a5816b5bbbf84) | 1,117,706 | 55.3670 XLM |
+| Put 100 XLM in | [620bba7787…](https://stellar.expert/explorer/testnet/tx/620bba7787579bec931d435a8573f0e17f8040641c3da993a00c2690a8beff40) | 245,621 | 24.5622 XLM |
+| Put 100 GOLD in, a second token without a limit | [595f3a4cdc…](https://stellar.expert/explorer/testnet/tx/595f3a4cdc457eb70e63c818b93d5e826bfa8e1a93471499a78fe44f260b6971) | 255,278 | 24.5621 XLM |
+| Allowed the everyday key 5 XLM a day | [7fed0ece83…](https://stellar.expert/explorer/testnet/tx/7fed0ece83da50a67d38d42971d02405299904815483878134e1a4bb8f8ef956) | 3,939,808 | 3.6913 XLM |
+| Replaced the stolen key | [6622d3aef2…](https://stellar.expert/explorer/testnet/tx/6622d3aef23d599b5bb3ca83d543e7f5286038d324edd4f0e8eaba3eaaca213d) | 3,914,179 | 0.0070 XLM |
+| Paid 20 XLM, no limit | [883f406e1e…](https://stellar.expert/explorer/testnet/tx/883f406e1e43203d3c4fa9b8dc379d28c4cd1ef3f8f32f55a9cc7ef1ddbf48ba) | 3,626,690 | 0.0072 XLM |
+| Replaced the owner key as well | [aac565061d…](https://stellar.expert/explorer/testnet/tx/aac565061d2d4859adbdb2829b4e9f7d15c144006815bc8ec6c4a9cbfa5f6bb0) | 7,240,400 | 0.0094 XLM |
 
-What the numbers say:
+The first four fees are mostly storage rent. The test network was over its storage target that day, so its rent was several hundred
+times higher than two days earlier, when creating an account cost 0.16 XLM and a payment with the owner key 0.0018 XLM. If the rent
+keeps rising, a new account can cost more than one transaction may pay. Then `npm run demo` says so, and the page uses a prepared account.
 
-- A post-quantum payment costs 3.6 million CPU instructions and 0.0018 XLM in fees. The
-  transaction is 4,264 bytes, because the ML-DSA-65 signature alone is 3,309 bytes.
-- A hot-key payment costs 1.9 million instructions and 1,240 bytes. Its fee above includes creating
-  the day's spending record, which happens once per token.
-- The upload, funding and create fees are high because they create new ledger entries (the
-  contract code, the account's token balance and the contract instance) and pay rent for them.
-- Key rotation costs 7.2 million instructions: the owner's signature and the new key's proof are
-  both verified with ML-DSA-65.
+Attacks that need two days or a contract of the thief are in the contract tests, with real signatures: many payments
+in one transaction, a payment hidden below another contract call, a payment that is undone and repeated, a payment signed
+before the key was replaced and sent after, and the change of day.
 
-## Security model and honest limits
+## Attack it with your own code
 
-- **Not audited.** Testnet only. Do not put real funds in it.
-- **The fee payer is a classic Ed25519 account.** It signs only the transaction envelope, so it can
-  never move the smart account's funds. A quantum attacker who breaks it can only spend the fee
-  payer's own XLM. Any relayer can be the fee payer.
-- **The hot key is not quantum-safe.** That is the trade-off: its worst-case loss is the daily limit
-  per token. Leave it unset for maximum safety.
-- **Day boundary:** the limit resets at 00:00 UTC by ledger time, so up to twice the limit can move
-  across midnight.
-- **The hot-key policy only understands `transfer`.** Other spending paths (`approve`, `transfer_from`,
-  swaps) need the owner key. That is on purpose: it keeps the policy small and easy to check.
-- **Storage rent:** each use extends the lifetime of the entries it touches (the contract, the token's
-  limit and the day's spending record) to about 7 days whenever fewer than about 1 day remains. An
-  entry left unused longer is archived; since Protocol 23 the next transaction that needs it restores
-  it automatically and the fee payer pays the restore. A restored limit is unchanged.
-- **One ML-DSA key per account.** Older-format authorization entries do not bind the account
-  address into the signed payload, so reusing one key across accounts could let a signature for one
-  be replayed on the other. Generate a fresh key for each account (the client always does).
-- **Key storage is out of scope.** The CLI and the web page keep keys in memory for one run and
-  then discard them. A real wallet would keep the 32-byte ML-DSA seed in secure storage.
-- **Interoperability:** the ML-DSA test vector in `contracts/account/src/test.rs` and
-  `js/test/vector.test.js` proves that `@noble/post-quantum` in the browser and the RustCrypto
-  `ml-dsa` crate (the one the Soroban host uses) produce identical signatures, and the host accepts them.
-
-What is mocked: nothing in the flow. All funds are friendbot testnet XLM, and the token is the
-native XLM Stellar Asset Contract.
-
-## Repository layout
+[`examples/own-code.mjs`](examples/own-code.mjs) uses nothing of ours, only the official Stellar SDK. The
+account's address works in any contract call. When a call needs its permission, sign the 32-byte Soroban authorization
+payload with the everyday key and pass this as the signature:
 
 ```
-contracts/account/src/lib.rs   the smart account (__check_auth, owner functions, hot-key policy)
-contracts/account/src/test.rs  24 tests: happy paths, every refusal, rotation, cross-implementation vector
-js/bellwether.js               client: keys, signers, deploy, simulate-sign-resimulate-submit
-js/demo.js                     the testnet story, shared by the CLI and the web page
-js/cli.js                      npm run demo
-web/                           try-it page (GitHub Pages)
-evidence/testnet-run.json      the recorded testnet run above
+Vec[ Symbol("Hot"), Bytes(<64-byte Ed25519 signature>) ]
 ```
 
-## Licence
+The owner's form is `Vec[ Symbol("Pq"), Bytes(<3309-byte ML-DSA-65 signature>) ]`. If you get more than 5 XLM in one UTC day
+out of an account, please open an issue.
 
-MIT, see [LICENSE](LICENSE).
+## How the contract decides
+
+Any contract that asks for this account's permission (`require_auth`) makes the network run the account's own
+`__check_auth` ([lib.rs](contracts/account/src/lib.rs), 280 lines). It accepts:
+
+- **An owner signature.** The ML-DSA-65 check is a function of the network itself since Protocol 30 (CAP-87, November 2026).
+- **An everyday signature**, only when every authorized call is a `transfer` from this account of a token that has a limit, and
+  only while today's total stays within that limit. Every payment counts, including several in one transaction. `approve`,
+  other tokens, other contracts and the account's own settings are refused.
+
+Because it is a real account and not a vault with its own payment function, existing tokens and contracts accept it unchanged.
+
+Owner functions: `set_daily_limit(token, amount)`, `set_hot_key(key or none)`, and `rotate_pq_key(new_key, proof)`, where
+the new owner key must sign the account's address first, so that a mistyped key cannot lock the account. The code calls the
+everyday key the "hot key".
+
+The contract keeps its old internal name, `bellwether`, because the code already uploaded to the network was not changed
+(SHA-256 `8bebfe234ffc6b552315bf071b7452c20cdb68ba3435dd80368c77b20b2700a0`).
+
+## What is new here
+
+More than 60 public entries of this hackathon use the same new signature function. On 22 December we read their READMEs. Some of
+them also cap an everyday key, so the cap alone is not new. We did not find these three things in any of them:
+
+1. **The account hands you its key.** You do not press a button named "simulate attack". You hold the real key, and
+   you can leave our page and use your own tools.
+2. **Each refusal is on the ledger.** Wallet software normally stops a bad transaction before it is sent. We send it anyway, so
+   the validators say no and anybody can look it up.
+3. **The story ends.** The owner replaces the key in front of you, and the key you copied stops working.
+
+## What it does not do
+
+- **It does not stop the first 5 XLM of each day.** The day changes at 00:00 UTC, so around midnight a thief can take
+  two days' worth within minutes. Test: `thief_gets_the_limit_again_on_the_next_utc_day`.
+- **It does not notice the theft.** The owner has to see it and replace the key. Each payment with the everyday key emits a
+  `HotSpend` event that a watcher can follow; we have not built a watcher.
+- **A skilled thief can try to delay the replacement.** Every signature carries a one-time number, and these numbers belong to the
+  account, not to the key. A thief who sees the owner's transaction before the network applies it can use up its number with a
+  tiny payment, and the owner has to send again. He must win that race every time, he never gets more than the daily limit, and
+  the owner can send several replacements at once. Test: `thief_can_delay_the_owner_by_using_the_same_nonce_first`.
+- **A thief can use up the day's limit**, and then the owner has to pay with the owner key until the next day.
+- **It does not protect the owner key.** Whoever has that one has the account.
+- **The everyday key is not post-quantum.** That is the trade: it is small, cheap and known to every wallet, and its loss is capped.
+- **One owner key per account.** Do not reuse an owner key for a second account: with an older form of the authorization, one
+  signature could count for both. Our client makes a new key for each account.
+- **On the page, both keys live in your browser tab.** That is fine for a test account and wrong for a real one.
+- **Not audited, test network only.**
+- **Accounts sleep.** Stellar archives contract data that nobody touches. Each use renews the account's entries to about 7 days
+  when less than 1 day is left; restoring an archived account costs a fee.
+
+Nothing in the flow is mocked. The coins come from the test network's public faucet.
+
+## The way to production
+
+1. **First users:** anyone who has to keep a payment key on a machine: a shop that sends refunds, a team that runs payouts,
+   a bot that pays for services. Today the usual protection is to keep little money in that account.
+2. **Wallet support.** The everyday key is an ordinary Ed25519 key, so a wallet needs only the signature form above. The owner
+   key is a 32-byte seed that can stay offline.
+3. **A watcher** that reads `HotSpend` events and tells the owner about an unusual payment.
+4. **An audit** of the contract, then mainnet. The contract has no administrator and no upgrade function, so nobody, including us,
+   can change an account that is already in use.
+
+## Tests and layout
+
+```sh
+npm test                 # 21 client tests
+cargo test               # 33 contract tests
+npm run build:contract   # needs Stellar CLI 30; also checks that the build equals the shipped wasm
+```
+
+```
+contracts/account/            the account contract, its tests and the wasm that runs on the network
+js/account.js                 client: keys, signatures, deploy, attack, replay
+js/story.js                   the story and the attack list, shared by the page and the terminal
+js/open.js                    fresh account, prepared account or recorded run
+js/cli.js                     demo and steal commands
+web/                          the page; prepared.json holds the published keys of the prepared accounts
+examples/own-code.mjs         an attack with only the official SDK
+tools/                        page build, prepared accounts, the one-key count on mainnet
+evidence/testnet-run.json     the recorded run
+```
+
+`web/prepared.json` contains private keys on purpose. They are everyday keys and fee payers of test accounts, published so that
+you can use them. The owner keys of those accounts are not in this repository.
+
+Built for Stellar Hacks: Full Orbit, December 2026. The project was first submitted as "Bellwether". MIT licence, see
+[LICENSE](LICENSE). The page uses the JetBrains Mono font ([OFL 1.1](web/fonts/OFL.txt)).

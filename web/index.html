@@ -3,39 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bellwether: a post-quantum smart account on Stellar</title>
-<style>
-  :root { color-scheme: dark; --fg:#e8e6e3; --dim:#9a968f; --ok:#7bd88f; --no:#f0a35e; --bg:#111214; --card:#1a1c1f; }
-  body { margin:0; font:16px/1.55 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 60px; }
-  h1 { font-size: 30px; margin: 0 0 6px; }
-  .sub { color: var(--dim); margin: 0 0 28px; }
-  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap:12px; margin-bottom: 26px; }
-  .card { background:var(--card); border-radius:10px; padding:14px 16px; }
-  .card b { display:block; margin-bottom:4px; }
-  button { font: inherit; font-weight:600; padding: 12px 20px; border-radius: 8px; border: 0; background:#3d7eff; color:#fff; cursor:pointer; }
-  button:disabled { opacity:.5; cursor:wait; }
-  #log { margin-top:18px; background:#0b0c0d; border-radius:10px; padding:14px; min-height:120px; max-height:520px; overflow:auto;
-         font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
-  #log .ok { color: var(--ok); } #log .no { color: var(--no); }
-  a { color:#8fb5ff; }
-  footer { margin-top: 30px; color: var(--dim); font-size: 14px; }
-</style>
+<title>Stolen Key: here is the private key, take the money</title>
+<meta name="description" content="A Stellar test account that gives you its private key. You can take 5 of 100 today. The network refuses the rest.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23ffd400'/><circle cx='11' cy='16' r='5' fill='none' stroke='%23111' stroke-width='3'/><path d='M16 16h12M24 16v5' stroke='%23111' stroke-width='3'/></svg>">
+<link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header>
+  <a class="name" href="https://github.com/VladimirRadev/stolen-key">Stolen Key</a>
+  <span>Stellar test network. Test coins, no real value.</span>
+</header>
 <main>
-  <h1>Bellwether</h1>
-  <p class="sub">A Stellar smart account whose owner key is ML-DSA-65 (NIST FIPS 204), checked on-chain by the Protocol 30 host function. A quantum computer that breaks Ed25519 cannot move these funds.</p>
-  <div class="grid">
-    <div class="card"><b>Owner key: ML-DSA-65</b>Authorizes everything: payments, limits, key rotation. Public key 1952 bytes, signature 3309 bytes.</div>
-    <div class="card"><b>Hot key: Ed25519 (optional)</b>Only token transfers, only up to a daily limit per token that the owner sets. Never administration.</div>
-    <div class="card"><b>Works everywhere</b>A real <code>__check_auth</code> account: any contract that calls <code>require_auth</code> accepts it.</div>
-  </div>
-  <button id="run">Run the full demo on testnet</button>
-  <span class="sub">&nbsp;about 1 minute, friendbot funds, keys stay in this tab</span>
-  <div id="log" aria-live="polite">Press the button: this page creates keys in your browser, deploys a fresh account, and runs every rule against the live testnet. Each step links to its transaction.</div>
-  <footer>Source and tests: <a href="https://github.com/VladimirRadev/bellwether">github.com/VladimirRadev/bellwether</a> · testnet only · MIT</footer>
+  <section class="hero" aria-labelledby="headline">
+    <h1 id="headline" tabindex="-1">Here is the private key. Take the money.</h1>
+    <p id="mode" role="status">Making your account on the Stellar test network. This takes about 15 seconds.</p>
+
+    <div class="tag" id="tag">
+      <div class="tag-top"><b id="key-label">Private key</b><button type="button" class="plain" id="copy-key">Copy the key</button></div>
+      <code id="key" translate="no"></code>
+      <p class="tag-foot"><span id="opens">Opens account</span> <a id="account" target="_blank" rel="noopener"></a></p>
+    </div>
+
+    <ol id="progress">
+      <li>Create the account with two keys</li>
+      <li>Put 100 XLM in</li>
+      <li>Allow this key 5 XLM a day</li>
+    </ol>
+    <div class="money">
+      <p><b id="left">0</b> XLM left</p>
+      <p><b id="taken">0</b> XLM taken</p>
+      <div id="coins" aria-hidden="true"></div>
+    </div>
+
+    <p id="rule">The account lets this key send 5 XLM a day and nothing more. Find out if that is true.</p>
+    <div class="actions">
+      <button type="button" class="take" id="take5" aria-disabled="true">Take 5</button>
+      <button type="button" class="take" id="takeall" aria-disabled="true">Take everything</button>
+      <button type="button" class="take" id="again" hidden>Start again with a new key</button>
+    </div>
+    <div id="verdict" role="status" aria-live="polite"></div>
+  </section>
+
+  <section id="ending" hidden aria-labelledby="ending-title">
+    <h2 id="ending-title"></h2>
+    <p>The limit is per day. Whoever keeps this key can take 5 more tomorrow, and 5 the day after. That ends when the owner replaces the key. The owner signs with a different, post-quantum key.</p>
+    <p id="owner-step"><button type="button" id="replace">Be the owner: replace the stolen key</button></p>
+    <p id="owner-recorded" hidden>You are using a prepared account that the next visitor needs too, so its key stays. <a target="_blank" rel="noopener">See the owner replace a stolen key in the recorded run</a>.</p>
+  </section>
+
+  <section id="more" aria-labelledby="more-title">
+    <h2 id="more-title">Try something smarter</h2>
+    <form id="amount-form">
+      <label for="amount">Take another amount</label>
+      <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.5" required pattern="\d+([.,]\d{1,7})?" title="A number, for example 0.5">
+      <button type="submit" class="small" aria-disabled="true">Take it</button>
+      <span id="amount-result"></span>
+    </form>
+    <ul id="attacks"></ul>
+  </section>
+
+  <section id="own" aria-labelledby="own-title">
+    <h2 id="own-title">Attack it with your own tools</h2>
+    <p>The key is real, so this page is not needed. With Node 22.12 or newer, this command signs with the key above and sends the payment from your computer:</p>
+    <div class="command"><code id="command" translate="no"></code><button type="button" class="plain" id="copy-command">Copy the command</button></div>
+    <p>To sign with your own code, see <a href="https://github.com/VladimirRadev/stolen-key#attack-it-with-your-own-code">the signature format in the README</a>.</p>
+  </section>
+
+  <details id="transactions">
+    <summary>Show the transactions (<span id="tx-count">0</span>)</summary>
+    <ol id="log"></ol>
+  </details>
+
+  <section aria-labelledby="tried-title">
+    <h2 id="tried-title">What we tried ourselves</h2>
+    <p id="recorded-intro"></p>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">What the thief did</th><th scope="col">What the network said</th></tr></thead>
+      <tbody id="recorded"></tbody>
+    </table></div>
+  </section>
+
+  <section class="how" aria-labelledby="how-title">
+    <h2 id="how-title">Why an account should survive its own key</h2>
+    <p>Keys leak: a phishing page, a laptop, a server log. One day a large quantum computer could also work out this kind of key from the public address. No computer can do that today.</p>
+    <p>On a normal Stellar account, one leaked key is everything. This account has two keys. The everyday key pays, up to a daily limit. The owner key is ML-DSA-65, a post-quantum signature standard that Stellar can check since November 2026. Only the owner key can change the limit or the keys.</p>
+    <h3>What it does not do</h3>
+    <ul>
+      <li>It does not stop the first 5 XLM of each day. Around 00:00 UTC a thief can take two days' worth within minutes.</li>
+      <li>It does not notice the theft for you. The owner has to replace the key, and a skilled thief can try to delay that.</li>
+      <li>It runs on the test network only and nobody has audited it. Do not put real money in it.</li>
+    </ul>
+  </section>
 </main>
+<footer><a href="https://github.com/VladimirRadev/stolen-key">Code, tests and the contract</a> (MIT licence). Built for Stellar Hacks: Full Orbit.</footer>
+<noscript>This page needs JavaScript, because it signs with the key in your browser.</noscript>
 <script type="module" src="app.js"></script>
 </body>
 </html>
